@@ -1,0 +1,6 @@
+node_modules/
+backend/data/*.json
+backend/data/uploads/
+backend/.env
+mobile/build/
+mobile/.dart_tool/

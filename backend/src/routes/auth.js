@@ -6,6 +6,7 @@ const { ApiError, wrap, uid, now, normalizePhone, normalizeIdentifier, requireFi
 
 const r = express.Router();
 const limiter = rateLimit({ windowMs: 60_000, max: 20 });
+const skipOtp = () => process.env.SKIP_OTP === 'true';
 
 function issueOtp(identifier, purpose) {
   const d = db.get();
@@ -43,10 +44,15 @@ r.post('/register', limiter, wrap(async (req, res) => {
   const d = db.get();
   const existing = d.users.find((u) => u.phone === phone);
   if (existing && existing.verified) throw new ApiError(409, 'Nomor sudah terdaftar, silakan masuk', 'EXISTS');
+  const skip = skipOtp();
   const user = existing || { id: uid(), role: 'jamaah', settings: { adzan: true, kajian: true, pesanan: true, dark: false }, createdAt: now() };
-  Object.assign(user, { name: String(b.name).trim(), phone, block: String(b.block || '').trim(), verified: false, passwordHash: bcrypt.hashSync(String(b.password), 10), wantsMerchant: !!b.merchant });
+  Object.assign(user, { name: String(b.name).trim(), phone, block: String(b.block || '').trim(), verified: skip, passwordHash: bcrypt.hashSync(String(b.password), 10), wantsMerchant: !skip && !!b.merchant });
   if (!existing) d.users.push(user);
+  if (skip && b.merchant && !d.merchants.some((m) => m.userId === user.id)) {
+    d.merchants.push({ id: uid(), userId: user.id, name: 'Toko ' + user.name, block: user.block, open: true, createdAt: now() });
+  }
   db.save();
+  if (skip) return res.status(201).json({ skippedOtp: true, token: sign(user), user: publicUser(user) });
   const devCode = issueOtp(phone, 'register');
   res.status(201).json({ phone, devCode });
 }));
@@ -83,7 +89,7 @@ r.post('/login', limiter, wrap(async (req, res) => {
   requireFields(b, ['identifier', 'password']);
   const user = findUser(normalizeIdentifier(b.identifier));
   if (!user || !bcrypt.compareSync(String(b.password), user.passwordHash)) throw new ApiError(401, 'Nomor atau kata sandi salah', 'BAD_CREDENTIALS');
-  if (!user.verified) {
+  if (!user.verified && !skipOtp()) {
     const devCode = issueOtp(user.phone, 'register');
     return res.status(403).json({ error: 'Nomor belum diverifikasi', code: 'NOT_VERIFIED', phone: user.phone, devCode });
   }

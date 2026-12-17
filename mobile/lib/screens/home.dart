@@ -88,7 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(color: c.brand, borderRadius: Rad.rLg),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('SHOLAT BERIKUTNYA · BSD CITY', style: context.t.caption.copyWith(color: c.onBrand.withValues(alpha: 0.85))),
+                  Text('WAKTU SHOLAT MASJID SAIFILLAH · BSD CITY', style: context.t.caption.copyWith(color: c.onBrand.withValues(alpha: 0.85))),
                   const SizedBox(height: 8),
                   Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Text(next.name, style: context.t.display.copyWith(color: c.onBrand, fontSize: 40, height: 1.1)),

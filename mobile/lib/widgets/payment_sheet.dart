@@ -1,6 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../core/api.dart';
@@ -27,7 +32,8 @@ class _PaymentSheet extends StatefulWidget {
 }
 
 class _PaymentSheetState extends State<_PaymentSheet> {
-  Timer? _poll;
+  http.Client? _sseClient;
+  StreamSubscription<String>? _sseSub;
   bool _mock = false, _busy = false;
 
   Json get _ins => Map<String, dynamic>.from(widget.payment['instructions'] as Map);
@@ -39,19 +45,29 @@ class _PaymentSheetState extends State<_PaymentSheet> {
     widget.api.get('/config').then((r) {
       if (mounted) setState(() => _mock = r['paymentMock'] == true);
     }).catchError((_) {});
-    _poll = Timer.periodic(const Duration(seconds: 3), (_) => _check());
+    _listenPaid();
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
+    _sseSub?.cancel();
+    _sseClient?.close();
     super.dispose();
   }
 
-  Future<void> _check() async {
+  Future<void> _listenPaid() async {
     try {
-      final r = await widget.api.get('/payments/$_ref');
-      if ((r['payment'] as Map)['status'] == 'paid' && mounted) Navigator.of(context).pop('paid');
+      final client = http.Client();
+      _sseClient = client;
+      final req = http.Request('GET', Uri.parse('${widget.api.baseUrl}/payments/$_ref/events'));
+      if (widget.api.token != null) req.headers['Authorization'] = 'Bearer ${widget.api.token}';
+      final resp = await client.send(req);
+      if (resp.statusCode != 200) return;
+      _sseSub = resp.stream.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
+        if (line.startsWith('data:') && line.contains('"paid"') && mounted) {
+          Navigator.of(context).pop('paid');
+        }
+      });
     } catch (_) {}
   }
 
@@ -62,6 +78,34 @@ class _PaymentSheetState extends State<_PaymentSheet> {
       if (mounted) Navigator.of(context).pop('paid');
     } catch (e) {
       if (mounted) snack(context, errMsg(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _downloadQr(String qrData, int amount, String expiresAt) async {
+    setState(() => _busy = true);
+    try {
+      final doc = pw.Document();
+      doc.addPage(pw.Page(
+        pageFormat: PdfPageFormat.a5,
+        build: (_) => pw.Center(
+          child: pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [
+            pw.Text('Masjid Saifillah', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: PdfColor.fromInt(0xFF0F6A96))),
+            pw.SizedBox(height: 4),
+            pw.Text('Order ID: $_ref', style: const pw.TextStyle(fontSize: 12)),
+            pw.SizedBox(height: 4),
+            pw.Text(rupiah(amount), style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 16),
+            pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: qrData, width: 200, height: 200),
+            pw.SizedBox(height: 14),
+            pw.Text('Berlaku sampai ${tanggalJam(parseTime(expiresAt))}', style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey700)),
+          ]),
+        ),
+      ));
+      await Printing.sharePdf(bytes: await doc.save(), filename: 'qris-$_ref.pdf');
+    } catch (e) {
+      if (mounted) snack(context, 'Gagal mengunduh QR: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -80,14 +124,41 @@ class _PaymentSheetState extends State<_PaymentSheet> {
         Text('Selesaikan pembayaran', style: context.t.title),
         const SizedBox(height: 4),
         Text(rupiah(amount), style: context.t.heading.copyWith(color: c.brand)),
-        const SizedBox(height: 16),
-        if (type == 'qris')
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(child: Text('Order ID: $_ref', style: context.t.small.copyWith(color: c.inkMuted))),
+          InkWell(
+            onTap: () {
+              Clipboard.setData(ClipboardData(text: _ref));
+              snack(context, 'Order ID disalin');
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.copy_rounded, size: 15, color: c.brand),
+                const SizedBox(width: 4),
+                Text('Salin', style: context.t.smallStrong.copyWith(color: c.brand)),
+              ]),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        if (type == 'qris') ...[
           Center(
             child: Container(
               padding: const EdgeInsets.all(12), color: Colors.white,
               child: QrImageView(data: '${_ins['qrString']}', size: 200, backgroundColor: Colors.white),
             ),
-          )
+          ),
+          const SizedBox(height: 10),
+          Center(
+            child: OutlinedButton.icon(
+              onPressed: _busy ? null : () => _downloadQr('${_ins['qrString']}', amount, widget.payment['expiresAt'] as String),
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: const Text('Download QR Code'),
+            ),
+          ),
+        ]
         else
           Panel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

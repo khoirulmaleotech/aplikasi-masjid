@@ -29,12 +29,13 @@ class ProductImage extends StatelessWidget {
     final c = context.c;
     final url = product['imageUrl'] as String?;
     final origin = apiOrigin(context.read<Api>().baseUrl);
+    final src = url == null ? null : (url.startsWith('http') ? url : '$origin$url');
     Widget fallback() => Center(child: Icon(productIcon(product['category'] as String?), color: c.brown, size: (size ?? 80) * 0.4));
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: Container(
         width: size, height: size, color: c.sand,
-        child: url == null ? fallback() : Image.network('$origin$url', fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback()),
+        child: src == null ? fallback() : Image.network(src, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback()),
       ),
     );
   }
@@ -255,6 +256,7 @@ class CartScreen extends StatefulWidget {
 class _CartScreenState extends State<CartScreen> {
   String _pickup = 'masjid', _method = 'qris';
   bool _round = false, _busy = false;
+  static const _enableOtherMethods = false;
   static const _methods = {'qris': 'QRIS', 'va': 'Virtual Account', 'tf': 'Transfer ke rekening masjid'};
 
   Future<void> _pay() async {
@@ -357,16 +359,17 @@ class _CartScreenState extends State<CartScreen> {
           child: Row(children: [
             Icon(Icons.qr_code_2_rounded, color: c.brown), const SizedBox(width: 12),
             Expanded(child: Text(_methods[_method]!, style: context.t.bodyStrong)),
-            TextButton(
-              onPressed: () async {
-                final v = await showModalBottomSheet<String>(
-                  context: context, constraints: const BoxConstraints(maxWidth: 480),
-                  builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [for (final e in _methods.entries) ListTile(title: Text(e.value), onTap: () => Navigator.pop(ctx, e.key))])),
-                );
-                if (v != null) setState(() => _method = v);
-              },
-              child: Text('Ganti', style: context.t.smallStrong.copyWith(color: c.brand)),
-            ),
+            if (_enableOtherMethods)
+              TextButton(
+                onPressed: () async {
+                  final v = await showModalBottomSheet<String>(
+                    context: context, constraints: const BoxConstraints(maxWidth: 480),
+                    builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [for (final e in _methods.entries) ListTile(title: Text(e.value), onTap: () => Navigator.pop(ctx, e.key))])),
+                  );
+                  if (v != null) setState(() => _method = v);
+                },
+                child: Text('Ganti', style: context.t.smallStrong.copyWith(color: c.brand)),
+              ),
           ]),
         ),
         const SizedBox(height: 16),

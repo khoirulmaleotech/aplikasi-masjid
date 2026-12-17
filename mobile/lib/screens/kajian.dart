@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../core/api.dart';
+import '../core/config.dart';
 import '../core/format.dart';
 import '../core/local_reminders.dart';
 import '../theme/tokens.dart';
@@ -131,6 +132,35 @@ class _KajianScreenState extends State<KajianScreen> {
   }
 }
 
+class _KajianPoster extends StatelessWidget {
+  const _KajianPoster({required this.url, this.showPlaceholder = true});
+  final String? url;
+  final bool showPlaceholder;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final hasUrl = url != null && url!.trim().isNotEmpty;
+    if (!hasUrl && !showPlaceholder) return const SizedBox.shrink();
+    final origin = apiOrigin(context.read<Api>().baseUrl);
+    final src = hasUrl ? (url!.startsWith('http') ? url! : '$origin$url') : null;
+    Widget fallback() => Container(
+          decoration: BoxDecoration(color: c.sand, borderRadius: Rad.rLg),
+          alignment: Alignment.center,
+          child: Stack(alignment: Alignment.center, children: [
+            StarMotif(size: 160, color: c.surface.withValues(alpha: 0.45)),
+            Text('POSTER KAJIAN', style: context.t.caption.copyWith(color: c.brown)),
+          ]),
+        );
+    return AspectRatio(
+      aspectRatio: 16 / 9,
+      child: ClipRRect(
+        borderRadius: Rad.rLg,
+        child: src == null ? fallback() : Image.network(src, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback()),
+      ),
+    );
+  }
+}
+
 class _KajianRow extends StatelessWidget {
   const _KajianRow({required this.k, required this.onRemind});
   final Map<String, dynamic> k;
@@ -145,6 +175,10 @@ class _KajianRow extends StatelessWidget {
       child: Panel(
         onTap: () => context.push('/kajian/${k['id']}'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if ((k['posterUrl'] as String?)?.isNotEmpty == true) ...[
+            _KajianPoster(url: k['posterUrl'] as String?, showPlaceholder: false),
+            const SizedBox(height: 12),
+          ],
           Row(children: [
             Expanded(child: Text('${tanggalPanjang(d)}  ·  ${jam(d)}  ·  ${k['slot']}'.toUpperCase(), style: context.t.caption)),
             Container(
@@ -191,17 +225,7 @@ class KajianDetailScreen extends StatelessWidget {
               );
           return StatefulBuilder(builder: (ctx, setS) {
             return ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Container(
-                  decoration: BoxDecoration(color: c.sand, borderRadius: Rad.rLg),
-                  alignment: Alignment.center,
-                  child: Stack(alignment: Alignment.center, children: [
-                    StarMotif(size: 160, color: c.surface.withValues(alpha: 0.45)),
-                    Text('POSTER KAJIAN', style: context.t.caption.copyWith(color: c.brown)),
-                  ]),
-                ),
-              ),
+              _KajianPoster(url: k['posterUrl'] as String?),
               const SizedBox(height: 16),
               Align(
                 alignment: Alignment.centerLeft,

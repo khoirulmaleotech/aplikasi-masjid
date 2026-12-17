@@ -23,7 +23,7 @@ Future<void> shareReceipt(Json d, String donor) async {
       pw.SizedBox(height: 16),
       pw.Text('KUITANSI INFAQ', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
       pw.Divider(),
-      _row('Nomor', '${d['receiptNo']}'),
+      _row('Nomor', '${d['ref'] ?? d['receiptNo']}'),
       _row('Tanggal', tanggalJam(paid)),
       _row('Donatur', d['anonymous'] == true ? 'Hamba Allah' : donor),
       _row('Keperluan', '${d['title']}'),
@@ -34,7 +34,7 @@ Future<void> shareReceipt(Json d, String donor) async {
       pw.Text('Jazakumullah khairan. Semoga menjadi amal jariyah.'),
     ]),
   ));
-  await Printing.sharePdf(bytes: await doc.save(), filename: 'kuitansi-${d['receiptNo']}.pdf');
+  await Printing.sharePdf(bytes: await doc.save(), filename: 'kuitansi-${d['ref'] ?? d['receiptNo']}.pdf');
 }
 
 Future<void> shareCashReport(Json r) async {

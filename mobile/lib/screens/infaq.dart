@@ -9,6 +9,9 @@ import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/payment_sheet.dart';
 
+// Setel ke true bila metode VA dan Transfer manual sudah diaktifkan
+const bool _enableOtherPaymentMethods = false;
+
 IconData categoryIcon(String? k) => switch (k) {
       'mosque' => Icons.mosque_outlined,
       'build' => Icons.construction_rounded,
@@ -239,8 +242,10 @@ class _InfaqPayScreenState extends State<InfaqPayScreen> {
         Text('Metode pembayaran', style: context.t.title),
         const SizedBox(height: 12),
         method('qris', 'QRIS', 'GoPay, OVO, DANA, m-banking', Icons.qr_code_2_rounded),
-        method('va', 'Virtual Account', 'BCA, Mandiri, BNI, BRI', Icons.account_balance_outlined),
-        method('tf', 'Transfer ke rekening masjid', 'Konfirmasi manual oleh DKM', Icons.swap_horiz_rounded),
+        if (_enableOtherPaymentMethods) ...[
+          method('va', 'Virtual Account', 'BCA, Mandiri, BNI, BRI', Icons.account_balance_outlined),
+          method('tf', 'Transfer ke rekening masjid', 'Konfirmasi manual oleh DKM', Icons.swap_horiz_rounded),
+        ],
         InkWell(
           onTap: () => setState(() => _anon = !_anon),
           child: ConstrainedBox(
@@ -295,7 +300,7 @@ class InfaqSuccessScreen extends StatelessWidget {
                   row('Keperluan', '${d['title']}'),
                   if (d['paidAt'] != null) row('Tanggal', tanggalJam(parseTime(d['paidAt'] as String))),
                   row('Metode', {'qris': 'QRIS', 'va': 'Virtual Account', 'tf': 'Transfer bank'}['${d['method']}'] ?? '${d['method']}'),
-                  if (d['receiptNo'] != null) row('Nomor', '${d['receiptNo']}'),
+                  if (d['ref'] != null || d['receiptNo'] != null) row('Nomor', '${d['ref'] ?? d['receiptNo']}'),
                 ]),
               ),
               const SizedBox(height: 20),

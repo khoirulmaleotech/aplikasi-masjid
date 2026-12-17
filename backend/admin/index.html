@@ -161,13 +161,33 @@
     .modal h3 { margin: 0 0 10px; font-size: 16px; }
     .modal textarea {
       width: 100%;
-      min-height: 300px;
+      min-height: 240px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 12.5px;
       padding: 10px;
       border: 1px solid var(--border);
       border-radius: 6px;
     }
+    .poster-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      margin-bottom: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      flex-wrap: wrap;
+    }
+    .poster-box img {
+      width: 64px;
+      height: 64px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+    }
+    .poster-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .modal-footer {
       display: flex;
       justify-content: flex-end;
@@ -236,7 +256,18 @@
   <div id="modalBackdrop" class="modal-backdrop">
     <div class="modal">
       <h3 id="modalTitle">Edit Data</h3>
-      <textarea id="modalJson"></textarea>
+      <div id="posterBox" class="poster-box" style="display:none;">
+        <img id="posterPreview" src="" alt="Preview poster" style="display:none;" />
+        <div style="flex:1;min-width:180px;">
+          <div style="font-weight:600;font-size:13px;margin-bottom:4px;">Poster / Gambar</div>
+          <div class="poster-actions">
+            <input id="posterFile" type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadPoster(this)" style="font-size:12px;" />
+            <button type="button" class="danger" id="clearPosterBtn" onclick="clearPoster()" style="display:none;">Hapus Poster</button>
+          </div>
+          <div id="posterStatus" style="font-size:12px;color:var(--muted);margin-top:4px;"></div>
+        </div>
+      </div>
+      <textarea id="modalJson" oninput="syncPosterPreview()"></textarea>
       <div id="modalErr" class="err"></div>
       <div class="modal-footer">
         <button onclick="closeModal()">Batal</button>
@@ -413,6 +444,79 @@
       `;
     }
 
+    function posterKeyFor(col, obj) {
+      if (col === 'products' || (obj && 'imageUrl' in obj)) return 'imageUrl';
+      return 'posterUrl';
+    }
+
+    function syncPosterPreview() {
+      const box = document.getElementById('posterBox');
+      const img = document.getElementById('posterPreview');
+      const clearBtn = document.getElementById('clearPosterBtn');
+      const showBox = ['kajian', 'kegiatan', 'campaigns', 'products'].includes(current);
+      box.style.display = showBox ? 'flex' : 'none';
+      if (!showBox) return;
+      try {
+        const obj = JSON.parse(document.getElementById('modalJson').value);
+        const key = posterKeyFor(current, obj);
+        const url = obj[key];
+        if (url) {
+          img.src = url;
+          img.style.display = 'block';
+          clearBtn.style.display = 'inline-block';
+        } else {
+          img.style.display = 'none';
+          clearBtn.style.display = 'none';
+        }
+      } catch (_) {
+        img.style.display = 'none';
+        clearBtn.style.display = 'none';
+      }
+    }
+
+    async function uploadPoster(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById('posterStatus');
+      const errEl = document.getElementById('modalErr');
+      errEl.textContent = '';
+      statusEl.textContent = 'Mengunggah poster...';
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('Gagal membaca file'));
+          reader.readAsDataURL(file);
+        });
+        const res = await api('/admin/api/upload', {
+          method: 'POST',
+          body: JSON.stringify({ dataUrl, folder: current === 'products' ? 'products' : 'posters' }),
+        });
+        const obj = JSON.parse(document.getElementById('modalJson').value || '{}');
+        const key = posterKeyFor(current, obj);
+        obj[key] = res.url;
+        document.getElementById('modalJson').value = JSON.stringify(obj, null, 2);
+        syncPosterPreview();
+        statusEl.textContent = 'Poster berhasil diunggah (klik Simpan untuk menyimpan).';
+      } catch (e) {
+        statusEl.textContent = '';
+        errEl.textContent = e.message;
+      } finally {
+        input.value = '';
+      }
+    }
+
+    function clearPoster() {
+      try {
+        const obj = JSON.parse(document.getElementById('modalJson').value || '{}');
+        const key = posterKeyFor(current, obj);
+        obj[key] = null;
+        document.getElementById('modalJson').value = JSON.stringify(obj, null, 2);
+        document.getElementById('posterStatus').textContent = 'Poster dihapus (klik Simpan untuk menyimpan).';
+        syncPosterPreview();
+      } catch (_) {}
+    }
+
     function openAddModal() {
       modalMode = 'add';
       editingId = null;
@@ -423,7 +527,9 @@
       delete sample.createdAt;
       if (current === 'users') sample.password = 'masjid12345';
       document.getElementById('modalJson').value = JSON.stringify(sample, null, 2);
+      document.getElementById('posterStatus').textContent = '';
       document.getElementById('modalErr').textContent = '';
+      syncPosterPreview();
       document.getElementById('modalBackdrop').classList.add('open');
     }
 
@@ -435,7 +541,9 @@
       delete copy._idx;
       document.getElementById('modalTitle').textContent = `Edit ${current} (${rowId})`;
       document.getElementById('modalJson').value = JSON.stringify(copy, null, 2);
+      document.getElementById('posterStatus').textContent = '';
       document.getElementById('modalErr').textContent = '';
+      syncPosterPreview();
       document.getElementById('modalBackdrop').classList.add('open');
     }
 
@@ -444,7 +552,9 @@
       editingId = '_singleton';
       document.getElementById('modalTitle').textContent = `Edit ${current}`;
       document.getElementById('modalJson').value = JSON.stringify(currentData.item, null, 2);
+      document.getElementById('posterStatus').textContent = '';
       document.getElementById('modalErr').textContent = '';
+      syncPosterPreview();
       document.getElementById('modalBackdrop').classList.add('open');
     }
 

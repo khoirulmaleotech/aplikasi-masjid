@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { admin } = require('../auth');
+const storage = require('../storage');
 const { ApiError, wrap, uid, now } = require('../util');
 
 const r = express.Router();
@@ -44,6 +45,18 @@ function getCollectionOrThrow(d, name) {
 }
 
 r.use(admin);
+
+r.post('/upload', wrap(async (req, res) => {
+  const { dataUrl, folder } = req.body || {};
+  const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || '');
+  if (!m) throw new ApiError(400, 'Format gambar harus PNG, JPEG, atau WebP', 'VALIDATION');
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 3 * 1024 * 1024) throw new ApiError(400, 'Ukuran gambar maksimal 3 MB', 'VALIDATION');
+  const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+  const safeFolder = folder === 'products' ? 'products' : 'posters';
+  const url = await storage.saveUploadedImage(buf, ext, `image/${m[1]}`, safeFolder);
+  res.json({ url });
+}));
 
 r.get('/collections', wrap(async (_req, res) => {
   const d = db.get();

@@ -4,6 +4,7 @@ const path = require('path');
 const db = require('../db');
 const { auth } = require('../auth');
 const payments = require('../payments');
+const storage = require('../storage');
 const { notify } = require('../notify');
 const { ApiError, wrap, uid, now, toInt, requireFields } = require('../util');
 
@@ -212,17 +213,15 @@ r.patch('/merchant/orders/:id', auth, requireMerchant, wrap(async (req, res) => 
   res.json(pubOrder(o));
 }));
 
-function saveImage(dataUrl) {
+async function saveImage(dataUrl) {
   const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || '');
   if (!m) throw new ApiError(400, 'Format foto harus PNG, JPEG, atau WebP', 'VALIDATION');
   const buf = Buffer.from(m[2], 'base64');
   if (buf.length > 700 * 1024) throw new ApiError(400, 'Ukuran foto maksimal 700 KB', 'VALIDATION');
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-  const name = uid() + '.' + (m[1] === 'jpeg' ? 'jpg' : m[1]);
-  fs.writeFileSync(path.join(UPLOAD_DIR, name), buf);
-  return '/uploads/' + name;
+  const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+  return storage.saveUploadedImage(buf, ext, `image/${m[1]}`);
 }
-function readProductBody(b, existing) {
+async function readProductBody(b, existing) {
   const out = {};
   if (!existing || b.name !== undefined) { if (!String(b.name || '').trim()) throw new ApiError(400, 'Nama produk wajib diisi', 'VALIDATION'); out.name = String(b.name).trim().slice(0, 80); }
   if (!existing || b.price !== undefined) { const v = toInt(b.price, 0); if (v < 500) throw new ApiError(400, 'Harga tidak valid', 'VALIDATION'); out.price = v; }
@@ -232,14 +231,14 @@ function readProductBody(b, existing) {
   if (b.pickup) out.pickup = { masjid: !!b.pickup.masjid, antar: !!b.pickup.antar };
   if (out.pickup && !out.pickup.masjid && !out.pickup.antar) throw new ApiError(400, 'Pilih minimal satu cara pengambilan', 'VALIDATION');
   if (b.active !== undefined) out.active = !!b.active;
-  if (b.image) out.imageUrl = saveImage(b.image);
+  if (b.image) out.imageUrl = await saveImage(b.image);
   return out;
 }
 r.get('/merchant/products', auth, requireMerchant, (req, res) => {
   res.json({ items: db.get().products.filter((p) => p.merchantId === req.merchant.id).map(pubProduct) });
 });
 r.post('/merchant/products', auth, requireMerchant, wrap(async (req, res) => {
-  const data = readProductBody(req.body || {}, false);
+  const data = await readProductBody(req.body || {}, false);
   const p = { id: uid(), merchantId: req.merchant.id, description: '', imageUrl: null, active: true, pickup: { masjid: true, antar: false }, createdAt: now(), ...data };
   db.get().products.push(p);
   db.save();
@@ -248,7 +247,7 @@ r.post('/merchant/products', auth, requireMerchant, wrap(async (req, res) => {
 r.patch('/merchant/products/:id', auth, requireMerchant, wrap(async (req, res) => {
   const p = db.get().products.find((x) => x.id === req.params.id && x.merchantId === req.merchant.id);
   if (!p) throw new ApiError(404, 'Produk tidak ditemukan', 'NOT_FOUND');
-  Object.assign(p, readProductBody(req.body || {}, true));
+  Object.assign(p, await readProductBody(req.body || {}, true));
   db.save();
   res.json(pubProduct(p));
 }));

@@ -54,10 +54,13 @@ Rilis Android memakai https; HTTP biasa hanya diizinkan di build debug.
 ## Fitur
 Masuk/daftar + verifikasi OTP, beranda (waktu sholat dihitung lokal metode Kemenag, infaq pilihan, kajian terdekat), jadwal kajian + pengingat, infaq (6 keperluan, QRIS/VA/transfer, kuitansi PDF, riwayat, infaq rutin), zakat fitrah/mal + fidyah, Toko Jamaah (katalog, keranjang, checkout, pelacakan pesanan), merchant (produk + foto, pesanan, saldo), laporan kas (+PDF), CCTV, arah kiblat (kompas sensor), kegiatan & pengumuman, notifikasi, pengaturan (tema gelap), pusat bantuan.
 
+### Pengingat perangkat
+Android dan iOS menjadwalkan notifikasi waktu sholat lima waktu dan kajian yang dipilih (satu jam sebelum mulai) sesuai preferensi akun di server. Di Pengaturan, pilih **Izinkan notifikasi perangkat**. Jadwal diperbarui saat app dibuka, kembali aktif, atau pengingat diubah; Android menjadwalkan 30 hari dan iOS 10 hari ke depan. Buka app secara berkala untuk memperpanjang jadwal. Web tetap memakai daftar notifikasi dalam app. Notifikasi waktu sholat memakai bunyi notifikasi perangkat, bukan rekaman adzan.
+
 ## Yang belum lengkap (perlu keputusan/akses dari pengurus)
 - **Pembayaran** masih `mock` (`PAYMENT_PROVIDER=mock`): ada tombol simulasi lunas. Untuk produksi, implementasikan `createPayment()` di `backend/src/payments.js` dengan Midtrans/Xendit dan panggil `markPaid()` dari webhook yang memverifikasi signature.
 - **OTP WhatsApp**: `issueOtp()` di `backend/src/routes/auth.js` belum mengirim pesan.
-- **Notifikasi push/lokal** (adzan, pengingat kajian): preferensi tersimpan di server, penjadwalan notifikasi di perangkat belum dibuat.
+- **Push jarak jauh** memerlukan layanan pengiriman dan kredensial tersendiri.
 - **Infaq rutin** tersimpan sebagai aturan, belum ada penagih terjadwal.
 - **CCTV**: backend menerima `streamUrl` per kamera (snapshot JPEG yang di-refresh); stream RTSP perlu dikonversi ke HLS/snapshot.
 - **Admin**: API untuk kajian, kegiatan, dan catatan kas ada (peran `admin`), antarmuka admin belum ada.

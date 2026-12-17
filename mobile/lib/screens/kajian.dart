@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../core/api.dart';
 import '../core/format.dart';
+import '../core/local_reminders.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 
@@ -38,6 +39,7 @@ class _KajianScreenState extends State<KajianScreen> {
   Future<void> _remind(Map<String, dynamic> k, VoidCallback refresh) async {
     try {
       final r = await context.read<Api>().post('/kajian/${k['id']}/remind');
+      await context.read<LocalReminders>().sync();
       if (mounted) snack(context, r['reminded'] == true ? 'Pengingat dipasang, 1 jam sebelum mulai' : 'Pengingat dibatalkan');
       refresh();
     } catch (e) {
@@ -233,6 +235,7 @@ class KajianDetailScreen extends StatelessWidget {
                     onChanged: (_) async {
                       try {
                         final r = await context.read<Api>().post('/kajian/$id/remind');
+                        await context.read<LocalReminders>().sync();
                         setS(() => on = r['reminded'] == true);
                       } catch (e) {
                         if (context.mounted) snack(context, errMsg(e));

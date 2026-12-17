@@ -12,6 +12,7 @@ import '../core/format.dart';
 import '../core/pdf_export.dart';
 import '../core/prayer.dart';
 import '../core/stores.dart';
+import '../core/local_reminders.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 
@@ -543,6 +544,16 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _toggle(BuildContext context, String k, bool v) async {
     try {
       await context.read<AuthStore>().setSetting(k, v);
+      if (k == 'adzan' || k == 'kajian') await context.read<LocalReminders>().sync();
+    } catch (e) {
+      if (context.mounted) snack(context, errMsg(e));
+    }
+  }
+
+  Future<void> _permission(BuildContext context) async {
+    try {
+      final allowed = await context.read<LocalReminders>().requestPermission();
+      if (context.mounted) snack(context, allowed ? 'Notifikasi perangkat diizinkan' : 'Aktifkan izin notifikasi di pengaturan perangkat');
     } catch (e) {
       if (context.mounted) snack(context, errMsg(e));
     }
@@ -634,6 +645,8 @@ class SettingsScreen extends StatelessWidget {
         label('Notifikasi'),
         sw('Adzan lima waktu', 'Pengingat saat masuk waktu sholat', 'adzan'),
         sw('Pengingat kajian', 'Satu jam sebelum kajian dimulai', 'kajian'),
+        if (context.read<LocalReminders>().supported)
+          MenuTile(icon: Icons.notifications_active_outlined, title: 'Izinkan notifikasi perangkat', subtitle: 'Diperlukan agar pengingat muncul di ponsel', onTap: () => _permission(context)),
         sw('Info pesanan', 'Status belanja di Toko Jamaah', 'pesanan'),
         label('Tampilan'),
         MenuTile(icon: Icons.language_rounded, title: 'Bahasa', subtitle: 'Bahasa Indonesia', onTap: () => snack(context, 'Saat ini baru tersedia Bahasa Indonesia')),

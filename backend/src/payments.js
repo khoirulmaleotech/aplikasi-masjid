@@ -93,6 +93,11 @@ async function createPayment({ kind, amount, method, targetIds, userId, descript
     });
     gateway = gw;
     if (gw.amount) totalAmount = Math.round(Number(gw.amount));
+    if (typeof gw.expired_payment === 'string' && gw.expired_payment.includes('|')) {
+      const [dPart, tPart] = gw.expired_payment.split('|').map((s) => s.trim());
+      const parsed = new Date(`${dPart}T${tPart}+07:00`);
+      if (!Number.isNaN(parsed.getTime())) expiresAt = parsed.toISOString();
+    }
     instructions = {
       type: 'qris',
       qrString: gw.payment_code,

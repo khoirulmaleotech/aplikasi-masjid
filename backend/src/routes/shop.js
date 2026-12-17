@@ -120,14 +120,11 @@ r.post('/shop/orders', auth, wrap(async (req, res) => {
       id: uid(), no: 'TJ-' + String(db.nextSeq('order')), buyerId: req.user.id, merchantId, pickup, subtotal, deliveryFee, status: 'pending_payment',
       items: lines.map((l) => ({ productId: l.p.id, name: l.p.name, price: l.p.price, qty: l.qty })), createdAt: now(), updatedAt: now(),
     });
+    lines.forEach((l) => { l.p.stock -= l.qty; });
   }
   const roundUp = b.roundUp ? (ROUNDUP_STEP - (total % ROUNDUP_STEP)) % ROUNDUP_STEP : 0;
-  const pay = await payments.createPayment({ kind: 'order', amount: total + roundUp, method: b.method || 'qris', targetIds: orders.map((o) => o.id), userId: req.user.id });
+  const pay = payments.createPayment({ kind: 'order', amount: total + roundUp, method: b.method || 'qris', targetIds: orders.map((o) => o.id), userId: req.user.id });
   pay.meta = { roundUp };
-  for (const lines of byMerchant.values()) {
-    for (const { p, qty } of lines) p.stock -= qty;
-  }
-  d.payments.push(pay);
   orders.forEach((o) => { o.paymentRef = pay.ref; d.orders.push(o); });
   db.save();
   res.status(201).json({ orders: orders.map(pubOrder), payment: pay, roundUp });
@@ -142,7 +139,6 @@ r.post('/payments/:ref/cancel', auth, wrap(async (req, res) => {
   const d = db.get();
   const p = d.payments.find((x) => x.ref === req.params.ref && x.userId === req.user.id && x.kind === 'order');
   if (!p) throw new ApiError(404, 'Pembayaran tidak ditemukan', 'NOT_FOUND');
-  if (p.dokuRequestId) throw new ApiError(403, 'Pembayaran DOKU tidak dapat dibatalkan dari aplikasi', 'FORBIDDEN');
   if (p.status !== 'pending') throw new ApiError(400, 'Pembayaran sudah diproses', 'VALIDATION');
   p.status = 'cancelled';
   for (const o of d.orders.filter((x) => x.paymentRef === p.ref && x.status === 'pending_payment')) { o.status = 'cancelled'; o.updatedAt = now(); restock(o); }
@@ -151,7 +147,7 @@ r.post('/payments/:ref/cancel', auth, wrap(async (req, res) => {
 }));
 
 r.get('/shop/orders', auth, (req, res) => {
-  const list = db.get().orders.filter((o) => o.buyerId === req.user.id && (o.status !== 'pending_payment' || (payments.PROVIDER === 'doku' && db.get().payments.some((p) => p.ref === o.paymentRef && p.dokuRequestId)))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const list = db.get().orders.filter((o) => o.buyerId === req.user.id && o.status !== 'pending_payment').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   res.json({ items: list.map(pubOrder) });
 });
 r.post('/shop/orders/:id/complete', auth, wrap(async (req, res) => {

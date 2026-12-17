@@ -5,28 +5,12 @@ const path = require('path');
 const fs = require('fs');
 const db = require('./db');
 const mongo = require('./mongo');
-const doku = require('./doku');
-const payments = require('./payments');
 const { ApiError } = require('./util');
 
 const app = express();
 app.disable('x-powered-by');
 const origins = (process.env.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
 app.use(cors({ origin: origins.length ? origins : true }));
-app.post(doku.NOTIFICATION_TARGET, express.raw({ type: 'application/json', limit: '64kb' }), (req, res, next) => {
-  try {
-    if (payments.PROVIDER !== 'doku') throw new ApiError(404, 'Tidak tersedia', 'NOT_FOUND');
-    if (!Buffer.isBuffer(req.body)) throw new ApiError(415, 'JSON diperlukan', 'VALIDATION');
-    const notification = doku.verifyNotification(req.headers, req.body);
-    const ref = notification.order && notification.order.invoice_number;
-    const amount = notification.order && notification.order.amount;
-    const payment = db.get().payments.find((p) => p.ref === ref && p.dokuRequestId);
-    if (!payment) throw new ApiError(404, 'Pembayaran tidak ditemukan', 'NOT_FOUND');
-    if (String(amount) !== String(payment.amount)) throw new ApiError(400, 'Nominal pembayaran tidak cocok', 'VALIDATION');
-    if (notification.transaction && notification.transaction.status === 'SUCCESS' && payment.status === 'pending') payments.markPaid(ref);
-    res.json({ ok: true });
-  } catch (err) { next(err); }
-});
 app.use(express.json({ limit: '2mb' }));
 app.use((_req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); next(); });
 

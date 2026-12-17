@@ -43,12 +43,6 @@ function getCollectionOrThrow(d, name) {
   return d[name];
 }
 
-function ensureEditable(name) {
-  if (require('../payments').PROVIDER === 'doku' && ['payments', 'donations', 'orders'].includes(name)) {
-    throw new ApiError(403, 'Transaksi DOKU hanya dapat diubah melalui alur pembayaran', 'FORBIDDEN');
-  }
-}
-
 r.use(admin);
 
 r.get('/collections', wrap(async (_req, res) => {
@@ -82,7 +76,6 @@ r.get('/collections/:name', wrap(async (req, res) => {
 r.post('/collections/:name', wrap(async (req, res) => {
   const d = db.get();
   const { name } = req.params;
-  ensureEditable(name);
   const val = getCollectionOrThrow(d, name);
   if (!Array.isArray(val)) {
     throw new ApiError(400, `Koleksi "${name}" bukan bertipe list`, 'VALIDATION');
@@ -117,7 +110,6 @@ r.post('/collections/:name', wrap(async (req, res) => {
 r.put('/collections/:name/:id', wrap(async (req, res) => {
   const d = db.get();
   const { name, id } = req.params;
-  ensureEditable(name);
   const val = getCollectionOrThrow(d, name);
   const payload = { ...(req.body || {}) };
   delete payload._idx;
@@ -153,7 +145,6 @@ r.put('/collections/:name/:id', wrap(async (req, res) => {
 r.delete('/collections/:name/:id', wrap(async (req, res) => {
   const d = db.get();
   const { name, id } = req.params;
-  ensureEditable(name);
   const val = getCollectionOrThrow(d, name);
   if (!Array.isArray(val)) {
     throw new ApiError(400, `Koleksi "${name}" tidak bisa dihapus`, 'VALIDATION');

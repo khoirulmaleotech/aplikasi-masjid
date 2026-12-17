@@ -54,13 +54,8 @@ Rilis Android memakai https; HTTP biasa hanya diizinkan di build debug.
 ## Fitur
 Masuk/daftar + verifikasi OTP, beranda (waktu sholat dihitung lokal metode Kemenag, infaq pilihan, kajian terdekat), jadwal kajian + pengingat, infaq (6 keperluan, QRIS/VA/transfer, kuitansi PDF, riwayat, infaq rutin), zakat fitrah/mal + fidyah, Toko Jamaah (katalog, keranjang, checkout, pelacakan pesanan), merchant (produk + foto, pesanan, saldo), laporan kas (+PDF), CCTV, arah kiblat (kompas sensor), kegiatan & pengumuman, notifikasi, pengaturan (tema gelap), pusat bantuan.
 
-## DOKU Checkout
-
-Pembayaran QRIS dapat memakai DOKU Checkout. Salin `backend/.env.example` ke `backend/.env`, isi `DOKU_CLIENT_ID` dan `DOKU_SECRET_KEY` dari DOKU Back Office, lalu set `PAYMENT_PROVIDER=doku`. Gunakan `DOKU_ENV=sandbox` untuk uji coba dan `DOKU_ENV=production` hanya setelah uji sandbox berhasil. Virtual Account tidak ditawarkan saat mode DOKU karena belum aktif untuk akun ini. Transfer manual (`tf`) tetap dikonfirmasi pengurus DKM.
-
-Atur Notification URL DOKU Back Office ke `https://domain-api-anda/api/payments/doku/notifications`. URL tersebut harus dapat diakses DOKU melalui HTTPS. Hanya notifikasi bertanda tangan valid dengan invoice dan nominal yang cocok yang akan menandai transaksi lunas. Redirect dari halaman DOKU tidak menandai transaksi lunas. Tanpa kredensial, gunakan `PAYMENT_PROVIDER=mock` untuk pengembangan lokal.
-
 ## Yang belum lengkap (perlu keputusan/akses dari pengurus)
+- **Pembayaran** masih `mock` (`PAYMENT_PROVIDER=mock`): ada tombol simulasi lunas. Untuk produksi, implementasikan `createPayment()` di `backend/src/payments.js` dengan Midtrans/Xendit dan panggil `markPaid()` dari webhook yang memverifikasi signature.
 - **OTP WhatsApp**: `issueOtp()` di `backend/src/routes/auth.js` belum mengirim pesan.
 - **Notifikasi push/lokal** (adzan, pengingat kajian): preferensi tersimpan di server, penjadwalan notifikasi di perangkat belum dibuat.
 - **Infaq rutin** tersimpan sebagai aturan, belum ada penagih terjadwal.

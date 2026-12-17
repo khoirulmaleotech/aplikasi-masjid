@@ -85,7 +85,7 @@ class _InfaqPayScreenState extends State<InfaqPayScreen> {
   final _custom = TextEditingController();
   late int _amt = (widget.args['amount'] as num?)?.toInt() ?? 100000;
   String _method = 'qris';
-  bool _anon = false, _busy = false, _vaAvailable = false;
+  bool _anon = false, _busy = false;
   List<Map<String, dynamic>> _cats = [];
 
   @override
@@ -93,9 +93,6 @@ class _InfaqPayScreenState extends State<InfaqPayScreen> {
     super.initState();
     context.read<Api>().get('/infaq/categories').then((r) {
       if (mounted) setState(() => _cats = ((r['items'] as List).cast<Map>()).map((e) => Map<String, dynamic>.from(e)).toList());
-    }).catchError((_) {});
-    context.read<Api>().get('/config').then((r) {
-      if (mounted) setState(() => _vaAvailable = (r['paymentMethods'] as List?)?.contains('va') == true);
     }).catchError((_) {});
     if (!_nominals.contains(_amt)) _custom.text = '$_amt';
   }
@@ -242,7 +239,7 @@ class _InfaqPayScreenState extends State<InfaqPayScreen> {
         Text('Metode pembayaran', style: context.t.title),
         const SizedBox(height: 12),
         method('qris', 'QRIS', 'GoPay, OVO, DANA, m-banking', Icons.qr_code_2_rounded),
-        if (_vaAvailable) method('va', 'Virtual Account', 'BCA, Mandiri, BNI, BRI', Icons.account_balance_outlined),
+        method('va', 'Virtual Account', 'BCA, Mandiri, BNI, BRI', Icons.account_balance_outlined),
         method('tf', 'Transfer ke rekening masjid', 'Konfirmasi manual oleh DKM', Icons.swap_horiz_rounded),
         InkWell(
           onTap: () => setState(() => _anon = !_anon),
@@ -615,20 +612,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: InkWell(
-                    onTap: () async {
-                      if (d['status'] == 'paid') {
-                        context.push('/infaq/sukses/${d['id']}');
-                        return;
-                      }
-                      try {
-                        final result = await context.read<Api>().get('/payments/${d['ref']}');
-                        if (!context.mounted) return;
-                        await showPaymentSheet(context, payment: Map<String, dynamic>.from(result['payment'] as Map));
-                        if (context.mounted) reload();
-                      } catch (e) {
-                        if (context.mounted) snack(context, errMsg(e));
-                      }
-                    },
+                    onTap: () => context.push('/infaq/sukses/${d['id']}'),
                     child: Container(
                       constraints: const BoxConstraints(minHeight: 72), padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
@@ -637,11 +621,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         const SizedBox(width: 12),
                         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text('${d['title']}', style: context.t.bodyStrong),
-                          Text('${tanggalPendek(parseTime((d['paidAt'] ?? d['createdAt']) as String))} · ${d['status'] == 'paid' ? 'Lunas' : 'Menunggu pembayaran'} · ${{'qris': 'QRIS', 'va': 'Virtual Account', 'tf': 'Transfer bank'}['${d['method']}']}', style: context.t.small.copyWith(color: c.inkMuted)),
+                          Text('${tanggalPendek(parseTime(d['paidAt'] as String))} · ${{'qris': 'QRIS', 'va': 'Virtual Account', 'tf': 'Transfer bank'}['${d['method']}']}', style: context.t.small.copyWith(color: c.inkMuted)),
                         ])),
                         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                           Text(rupiah(d['amount'] as num), style: context.t.bodyStrong),
-                          Text(d['status'] == 'paid' ? 'Kuitansi' : 'Lanjutkan', style: context.t.small.copyWith(color: c.brand, fontWeight: FontWeight.w600)),
+                          Text('Kuitansi', style: context.t.small.copyWith(color: c.brand, fontWeight: FontWeight.w600)),
                         ]),
                       ]),
                     ),

@@ -18,7 +18,7 @@ payments.onPaid('donation', (p) => {
     if (!don || don.status === 'paid') continue;
     don.status = 'paid';
     don.paidAt = p.paidAt;
-    don.receiptNo = receiptNo(db.nextSeq('donation'));
+    don.receiptNo = p.ref;
     if (don.campaignId) {
       const c = d.campaigns.find((x) => x.id === don.campaignId);
       if (c) c.collected += don.amount;

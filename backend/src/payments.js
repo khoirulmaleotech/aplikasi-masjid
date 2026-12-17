@@ -89,7 +89,8 @@ async function createDigitalCityQris({ ref, amount, description }) {
 async function createPayment({ kind, amount, method, targetIds, userId, description }) {
   if (!['qris', 'va', 'tf'].includes(method)) throw new ApiError(400, 'Metode pembayaran tidak dikenal', 'VALIDATION');
   const d = db.get();
-  const ref = 'SAIFIL-' + uid().slice(0, 8).toUpperCase();
+  const prefix = kind === 'order' ? 'SAIFIL-ORD-' : 'SAIFIL-';
+  const ref = prefix + uid().slice(0, 8).toUpperCase();
 
   let totalAmount = amount;
   let expiresAt = new Date(Date.now() + 24 * 3600 * 1000).toISOString();

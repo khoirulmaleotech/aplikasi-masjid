@@ -56,6 +56,7 @@ class AuthStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> acceptSession(dynamic res) => _session(res);
   Future<void> login(String id, String pw) async => _session(await api.post('/auth/login', {'identifier': id, 'password': pw}));
   Future<void> verifyOtp(String id, String code, String purpose) async =>
       _session(await api.post('/auth/otp/verify', {'identifier': id, 'code': code, 'purpose': purpose}));

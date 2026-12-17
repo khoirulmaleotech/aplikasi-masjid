@@ -8,6 +8,9 @@ import '../core/stores.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 
+// Setel ke true bila gateway OTP WhatsApp sudah aktif
+const bool _enableWhatsappOtp = false;
+
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
   @override
@@ -131,14 +134,16 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         PrimaryButton(label: 'Masuk', onPressed: _login, loading: _busy),
         const SizedBox(height: 20),
-        Row(children: [
-          Expanded(child: Divider(color: c.border)),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('atau', style: context.t.small.copyWith(color: c.inkMuted))),
-          Expanded(child: Divider(color: c.border)),
-        ]),
-        const SizedBox(height: 20),
-        OutlineButton2(label: 'Masuk dengan kode OTP WhatsApp', onPressed: _busy ? null : _otp),
-        const SizedBox(height: 20),
+        if (_enableWhatsappOtp) ...[
+          Row(children: [
+            Expanded(child: Divider(color: c.border)),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('atau', style: context.t.small.copyWith(color: c.inkMuted))),
+            Expanded(child: Divider(color: c.border)),
+          ]),
+          const SizedBox(height: 20),
+          OutlineButton2(label: 'Masuk dengan kode OTP WhatsApp', onPressed: _busy ? null : _otp),
+          const SizedBox(height: 20),
+        ],
         Center(
           child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text('Belum punya akun? ', style: context.t.small.copyWith(color: c.inkMuted)),
@@ -179,7 +184,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'password': _pw.text, 'merchant': _merchant, 'agree': _agree,
       });
       if (!mounted) return;
-      context.push('/verifikasi', extra: {'phone': r['phone'], 'purpose': 'register', 'devCode': r['devCode']});
+      if (r['token'] != null) {
+        await context.read<AuthStore>().acceptSession(r);
+        if (mounted) context.go('/');
+      } else {
+        context.push('/verifikasi', extra: {'phone': r['phone'], 'purpose': 'register', 'devCode': r['devCode']});
+      }
     } catch (e) {
       if (mounted) snack(context, errMsg(e));
     } finally {

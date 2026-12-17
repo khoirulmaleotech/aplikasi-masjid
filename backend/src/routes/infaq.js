@@ -88,11 +88,37 @@ r.get('/donations/:id', auth, (req, res) => {
   res.json({ donation: publicDonation(x), donor: req.user.name });
 });
 
-// Pembayaran (status + simulasi)
+// Pembayaran (status + SSE real-time + simulasi)
 r.get('/payments/:ref', auth, (req, res) => {
   const p = db.get().payments.find((x) => x.ref === req.params.ref && x.userId === req.user.id);
   if (!p) throw new ApiError(404, 'Pembayaran tidak ditemukan', 'NOT_FOUND');
   res.json({ payment: p });
+});
+r.get('/payments/:ref/events', auth, (req, res) => {
+  const p = db.get().payments.find((x) => x.ref === req.params.ref && x.userId === req.user.id);
+  if (!p) throw new ApiError(404, 'Pembayaran tidak ditemukan', 'NOT_FOUND');
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders();
+
+  if (p.status === 'paid') {
+    res.write('data: {"status":"paid"}\n\n');
+    return res.end();
+  }
+
+  const unsub = payments.subscribe(p.ref, () => {
+    res.write('data: {"status":"paid"}\n\n');
+    unsub();
+    clearInterval(keepAlive);
+    res.end();
+  });
+  const keepAlive = setInterval(() => res.write(': ping\n\n'), 25000);
+  req.on('close', () => {
+    unsub();
+    clearInterval(keepAlive);
+  });
 });
 r.post('/payments/:ref/simulate', auth, wrap(async (req, res) => {
   if (payments.PROVIDER !== 'mock') throw new ApiError(404, 'Tidak tersedia', 'NOT_FOUND');

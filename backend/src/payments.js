@@ -9,9 +9,20 @@ const BASE_URL = (process.env.DIGITALCITY_BASE_URL || 'https://digitalcity.id').
 const CALLBACK_URL = process.env.DIGITALCITY_CALLBACK_URL || 'http://157.245.199.198/api/payment/maleo/qrcallback';
 
 const handlers = {}; // kind -> fn(payment)
+const listeners = new Map(); // ref -> Set<fn(payment)>
 let cachedToken = null;
 
 function onPaid(kind, fn) { handlers[kind] = fn; }
+function subscribe(ref, fn) {
+  if (!listeners.has(ref)) listeners.set(ref, new Set());
+  listeners.get(ref).add(fn);
+  return () => {
+    const set = listeners.get(ref);
+    if (!set) return;
+    set.delete(fn);
+    if (set.size === 0) listeners.delete(ref);
+  };
+}
 
 function instructionsFor(method, amount, ref) {
   if (method === 'qris') return { type: 'qris', qrString: `MOCK-QRIS|${ref}|${amount}`, note: 'Scan dengan GoPay, OVO, DANA, atau m-banking' };
@@ -124,7 +135,11 @@ function markPaid(ref) {
   p.paidAt = now();
   if (handlers[p.kind]) handlers[p.kind](p);
   db.save();
+  const set = listeners.get(ref);
+  if (set) {
+    for (const fn of [...set]) fn(p);
+  }
   return p;
 }
 
-module.exports = { PROVIDER, createPayment, markPaid, onPaid };
+module.exports = { PROVIDER, createPayment, markPaid, onPaid, subscribe };

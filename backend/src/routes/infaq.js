@@ -108,12 +108,26 @@ r.post('/payments/:ref/confirm', admin, wrap(async (req, res) => {
 r.post('/payment/maleo/qrcallback', wrap(async (req, res) => {
   const b = req.body || {};
   const data = b.data && typeof b.data === 'object' ? b.data : b;
-  const orderId = data.order_id || data.partner_order_id || b.order_id;
-  const status = String(data.status || b.status || '').toLowerCase();
+  const orderId =
+    (b.order && b.order.invoice_number) ||
+    data.order_id ||
+    data.partner_order_id ||
+    b.order_id;
+  const status = String(
+    (b.transaction && b.transaction.status) ||
+    data.status ||
+    b.status ||
+    '',
+  ).toLowerCase();
   const isPaid = ['lunas', 'paid', 'success', 'settled'].includes(status) || Boolean(data.settle_date);
   if (orderId && isPaid) {
-    const exists = db.get().payments.find((x) => x.ref === orderId);
-    if (exists) payments.markPaid(orderId);
+    const p = db.get().payments.find(
+      (x) => x.ref === orderId || (x.gateway && (x.gateway.order_id === orderId || x.gateway.partner_order_id === orderId)),
+    );
+    if (p) {
+      p.callbackPayload = b;
+      payments.markPaid(p.ref);
+    }
   }
   res.json({ ok: true });
 }));

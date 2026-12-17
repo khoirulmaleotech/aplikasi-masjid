@@ -18,7 +18,7 @@ payments.onPaid('donation', (p) => {
     if (!don || don.status === 'paid') continue;
     don.status = 'paid';
     don.paidAt = p.paidAt;
-    don.receiptNo = receiptNo(db.nextSeq('donation'));
+    don.receiptNo = p.ref;
     if (don.campaignId) {
       const c = d.campaigns.find((x) => x.id === don.campaignId);
       if (c) c.collected += don.amount;
@@ -67,7 +67,7 @@ r.post('/donations', auth, wrap(async (req, res) => {
     title: b.title ? String(b.title).slice(0, 120) : (campaign ? campaign.title : cat.name),
     amount, method: b.method, anonymous: !!b.anonymous, status: 'pending', createdAt: now(), paidAt: null, receiptNo: null,
   };
-  const pay = payments.createPayment({ kind: 'donation', amount, method: b.method, targetIds: [don.id], userId: req.user.id });
+  const pay = await payments.createPayment({ kind: 'donation', amount, method: b.method, targetIds: [don.id], userId: req.user.id, description: don.title });
   don.paymentRef = pay.ref;
   d.donations.push(don);
   db.save();
@@ -88,11 +88,37 @@ r.get('/donations/:id', auth, (req, res) => {
   res.json({ donation: publicDonation(x), donor: req.user.name });
 });
 
-// Pembayaran (status + simulasi)
+// Pembayaran (status + SSE real-time + simulasi)
 r.get('/payments/:ref', auth, (req, res) => {
   const p = db.get().payments.find((x) => x.ref === req.params.ref && x.userId === req.user.id);
   if (!p) throw new ApiError(404, 'Pembayaran tidak ditemukan', 'NOT_FOUND');
   res.json({ payment: p });
+});
+r.get('/payments/:ref/events', auth, (req, res) => {
+  const p = db.get().payments.find((x) => x.ref === req.params.ref && x.userId === req.user.id);
+  if (!p) throw new ApiError(404, 'Pembayaran tidak ditemukan', 'NOT_FOUND');
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders();
+
+  if (p.status === 'paid') {
+    res.write('data: {"status":"paid"}\n\n');
+    return res.end();
+  }
+
+  const unsub = payments.subscribe(p.ref, () => {
+    res.write('data: {"status":"paid"}\n\n');
+    unsub();
+    clearInterval(keepAlive);
+    res.end();
+  });
+  const keepAlive = setInterval(() => res.write(': ping\n\n'), 25000);
+  req.on('close', () => {
+    unsub();
+    clearInterval(keepAlive);
+  });
 });
 r.post('/payments/:ref/simulate', auth, wrap(async (req, res) => {
   if (payments.PROVIDER !== 'mock') throw new ApiError(404, 'Tidak tersedia', 'NOT_FOUND');
@@ -103,6 +129,33 @@ r.post('/payments/:ref/simulate', auth, wrap(async (req, res) => {
 // Konfirmasi transfer manual oleh DKM
 r.post('/payments/:ref/confirm', admin, wrap(async (req, res) => {
   res.json({ payment: payments.markPaid(req.params.ref) });
+}));
+// Callback webhook dari DigitalCity / DOKU QRIS
+r.post('/payment/maleo/qrcallback', wrap(async (req, res) => {
+  const b = req.body || {};
+  const data = b.data && typeof b.data === 'object' ? b.data : b;
+  const orderId =
+    (b.order && b.order.invoice_number) ||
+    data.order_id ||
+    data.partner_order_id ||
+    b.order_id;
+  const status = String(
+    (b.transaction && b.transaction.status) ||
+    data.status ||
+    b.status ||
+    '',
+  ).toLowerCase();
+  const isPaid = ['lunas', 'paid', 'success', 'settled'].includes(status) || Boolean(data.settle_date);
+  if (orderId && isPaid) {
+    const p = db.get().payments.find(
+      (x) => x.ref === orderId || (x.gateway && (x.gateway.order_id === orderId || x.gateway.partner_order_id === orderId)),
+    );
+    if (p) {
+      p.callbackPayload = b;
+      payments.markPaid(p.ref);
+    }
+  }
+  res.json({ ok: true });
 }));
 
 // Infaq rutin

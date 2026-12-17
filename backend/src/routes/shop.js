@@ -123,7 +123,7 @@ r.post('/shop/orders', auth, wrap(async (req, res) => {
     lines.forEach((l) => { l.p.stock -= l.qty; });
   }
   const roundUp = b.roundUp ? (ROUNDUP_STEP - (total % ROUNDUP_STEP)) % ROUNDUP_STEP : 0;
-  const pay = payments.createPayment({ kind: 'order', amount: total + roundUp, method: b.method || 'qris', targetIds: orders.map((o) => o.id), userId: req.user.id });
+  const pay = await payments.createPayment({ kind: 'order', amount: total + roundUp, method: b.method || 'qris', targetIds: orders.map((o) => o.id), userId: req.user.id, description: 'Belanja Toko Jamaah' });
   pay.meta = { roundUp };
   orders.forEach((o) => { o.paymentRef = pay.ref; d.orders.push(o); });
   db.save();

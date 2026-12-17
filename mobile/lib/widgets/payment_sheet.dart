@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/api.dart';
 import '../core/format.dart';
 import '../theme/tokens.dart';
@@ -67,6 +68,13 @@ class _PaymentSheetState extends State<_PaymentSheet> {
     }
   }
 
+  Future<void> _openCheckout() async {
+    final uri = Uri.tryParse('${_ins['url']}');
+    if (uri == null || uri.scheme != 'https') return snack(context, 'Tautan pembayaran tidak valid');
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication, webOnlyWindowName: '_blank').catchError((_) => false);
+    if (!opened && mounted) snack(context, 'Halaman DOKU tidak dapat dibuka');
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.c;
@@ -81,14 +89,18 @@ class _PaymentSheetState extends State<_PaymentSheet> {
         const SizedBox(height: 4),
         Text(rupiah(amount), style: context.t.heading.copyWith(color: c.brand)),
         const SizedBox(height: 16),
-        if (type == 'qris')
+        if (type == 'checkout') ...[
+          PrimaryButton(label: 'Buka halaman pembayaran DOKU', onPressed: _openCheckout),
+          const SizedBox(height: 12),
+          Text('Pilih metode pembayaran di DOKU. Status akan diperbarui di sini setelah pembayaran dikonfirmasi.', style: context.t.small.copyWith(color: c.inkMuted), textAlign: TextAlign.center),
+        ] else if (type == 'qris')
           Center(
             child: Container(
               padding: const EdgeInsets.all(12), color: Colors.white,
               child: QrImageView(data: '${_ins['qrString']}', size: 200, backgroundColor: Colors.white),
             ),
           )
-        else
+        else if (type != 'checkout')
           Panel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${_ins['bank']}', style: context.t.small.copyWith(color: c.inkMuted)),

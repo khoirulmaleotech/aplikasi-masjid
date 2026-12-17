@@ -67,17 +67,18 @@ r.post('/donations', auth, wrap(async (req, res) => {
     title: b.title ? String(b.title).slice(0, 120) : (campaign ? campaign.title : cat.name),
     amount, method: b.method, anonymous: !!b.anonymous, status: 'pending', createdAt: now(), paidAt: null, receiptNo: null,
   };
-  const pay = payments.createPayment({ kind: 'donation', amount, method: b.method, targetIds: [don.id], userId: req.user.id });
+  const pay = await payments.createPayment({ kind: 'donation', amount, method: b.method, targetIds: [don.id], userId: req.user.id });
   don.paymentRef = pay.ref;
+  d.payments.push(pay);
   d.donations.push(don);
   db.save();
   res.status(201).json({ donation: publicDonation(don), payment: pay });
 }));
 
 r.get('/donations', auth, (req, res) => {
-  let list = db.get().donations.filter((x) => x.userId === req.user.id && x.status === 'paid');
+  let list = db.get().donations.filter((x) => x.userId === req.user.id && (x.status === 'paid' || (payments.PROVIDER === 'doku' && x.status === 'pending' && x.method === 'qris')));
   if (req.query.category && req.query.category !== 'all') list = list.filter((x) => x.categoryId === req.query.category);
-  list.sort((a, b) => b.paidAt.localeCompare(a.paidAt));
+  list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const year = new Date().getFullYear();
   const all = db.get().donations.filter((x) => x.userId === req.user.id && x.status === 'paid' && new Date(x.paidAt).getFullYear() === year);
   res.json({ items: list.map(publicDonation), yearTotal: all.reduce((s, x) => s + x.amount, 0), yearCount: all.length, year });
@@ -102,6 +103,8 @@ r.post('/payments/:ref/simulate', auth, wrap(async (req, res) => {
 }));
 // Konfirmasi transfer manual oleh DKM
 r.post('/payments/:ref/confirm', admin, wrap(async (req, res) => {
+  const p = db.get().payments.find((x) => x.ref === req.params.ref);
+  if (payments.PROVIDER === 'doku' && p && p.method !== 'tf') throw new ApiError(403, 'Pembayaran DOKU hanya dapat dikonfirmasi oleh notifikasi DOKU', 'FORBIDDEN');
   res.json({ payment: payments.markPaid(req.params.ref) });
 }));
 

@@ -8,7 +8,8 @@ const r = express.Router();
 // ---- Konfigurasi publik
 r.get('/config', (_req, res) => {
   const s = db.get().settings;
-  res.json({ mosque: s.mosque, paymentMock: require('../payments').PROVIDER === 'mock' });
+  const provider = require('../payments').PROVIDER;
+  res.json({ mosque: s.mosque, paymentMock: provider === 'mock', paymentMethods: provider === 'doku' ? ['qris', 'tf'] : ['qris', 'va', 'tf'] });
 });
 
 // ---- Kajian

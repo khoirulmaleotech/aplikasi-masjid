@@ -254,8 +254,16 @@ class CartScreen extends StatefulWidget {
 
 class _CartScreenState extends State<CartScreen> {
   String _pickup = 'masjid', _method = 'qris';
-  bool _round = false, _busy = false;
+  bool _round = false, _busy = false, _vaAvailable = false;
   static const _methods = {'qris': 'QRIS', 'va': 'Virtual Account', 'tf': 'Transfer ke rekening masjid'};
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<Api>().get('/config').then((r) {
+      if (mounted) setState(() => _vaAvailable = (r['paymentMethods'] as List?)?.contains('va') == true);
+    }).catchError((_) {});
+  }
 
   Future<void> _pay() async {
     final cart = context.read<CartStore>();
@@ -270,9 +278,10 @@ class _CartScreenState extends State<CartScreen> {
       final pay = Map<String, dynamic>.from(r['payment'] as Map);
       final status = await showPaymentSheet(context, payment: pay);
       if (!mounted) return;
-      if (status == 'paid' || status == 'pending') {
+      if (status == 'paid' || status == 'pending' || (pay['instructions'] as Map)['type'] == 'checkout') {
         cart.clear();
         if (status == 'pending') snack(context, 'Pesanan diproses setelah transfer dikonfirmasi DKM');
+        if (status == null) snack(context, 'Pembayaran DOKU masih menunggu. Lanjutkan dari Pesanan saya.');
         context.go('/pesanan');
       } else {
         try { await api.post('/payments/${pay['ref']}/cancel'); } catch (_) {}
@@ -361,7 +370,7 @@ class _CartScreenState extends State<CartScreen> {
               onPressed: () async {
                 final v = await showModalBottomSheet<String>(
                   context: context, constraints: const BoxConstraints(maxWidth: 480),
-                  builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [for (final e in _methods.entries) ListTile(title: Text(e.value), onTap: () => Navigator.pop(ctx, e.key))])),
+                  builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [for (final e in _methods.entries) if (e.key != 'va' || _vaAvailable) ListTile(title: Text(e.value), onTap: () => Navigator.pop(ctx, e.key))])),
                 );
                 if (v != null) setState(() => _method = v);
               },
@@ -406,7 +415,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
   String _tab = 'Diproses';
   int _rev = 0;
   bool _match(String s) => switch (_tab) {
-        'Diproses' => s == 'paid' || s == 'preparing',
+        'Diproses' => s == 'pending_payment' || s == 'paid' || s == 'preparing',
         'Siap diambil' => s == 'ready',
         _ => s == 'done' || s == 'rejected',
       };
@@ -443,10 +452,25 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                           const SizedBox(height: 8),
                           Text('${(o['items'] as List).map((i) => '${i['name']} × ${i['qty']}').join(', ')} · ${rupiah(o['total'] as num)}', style: context.t.small),
                           const SizedBox(height: 12),
-                          if (o['status'] == 'rejected')
+                          if (o['status'] == 'pending_payment')
+                            Text('Menunggu pembayaran DOKU', style: context.t.small.copyWith(color: c.brown, fontWeight: FontWeight.w600))
+                          else if (o['status'] == 'rejected')
                             Text('Ditolak penjual. Hubungi pengurus DKM untuk pengembalian dana.', style: context.t.small.copyWith(color: c.brown, fontWeight: FontWeight.w600))
                           else
                             _Stepper(step: orderStep('${o['status']}')),
+                          if (o['status'] == 'pending_payment') ...[
+                            const SizedBox(height: 12),
+                            OutlineButton2(label: 'Lanjutkan pembayaran', onPressed: () async {
+                              try {
+                                final result = await context.read<Api>().get('/payments/${o['paymentRef']}');
+                                if (!context.mounted) return;
+                                await showPaymentSheet(context, payment: Map<String, dynamic>.from(result['payment'] as Map));
+                                if (context.mounted) setState(() => _rev++);
+                              } catch (e) {
+                                if (context.mounted) snack(context, errMsg(e));
+                              }
+                            }),
+                          ],
                           if (o['status'] == 'ready') ...[
                             const SizedBox(height: 12),
                             SizedBox(

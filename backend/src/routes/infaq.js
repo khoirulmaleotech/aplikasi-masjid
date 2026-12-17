@@ -67,7 +67,7 @@ r.post('/donations', auth, wrap(async (req, res) => {
     title: b.title ? String(b.title).slice(0, 120) : (campaign ? campaign.title : cat.name),
     amount, method: b.method, anonymous: !!b.anonymous, status: 'pending', createdAt: now(), paidAt: null, receiptNo: null,
   };
-  const pay = payments.createPayment({ kind: 'donation', amount, method: b.method, targetIds: [don.id], userId: req.user.id });
+  const pay = await payments.createPayment({ kind: 'donation', amount, method: b.method, targetIds: [don.id], userId: req.user.id, description: don.title });
   don.paymentRef = pay.ref;
   d.donations.push(don);
   db.save();
@@ -103,6 +103,19 @@ r.post('/payments/:ref/simulate', auth, wrap(async (req, res) => {
 // Konfirmasi transfer manual oleh DKM
 r.post('/payments/:ref/confirm', admin, wrap(async (req, res) => {
   res.json({ payment: payments.markPaid(req.params.ref) });
+}));
+// Callback webhook dari DigitalCity / DOKU QRIS
+r.post('/payment/maleo/qrcallback', wrap(async (req, res) => {
+  const b = req.body || {};
+  const data = b.data && typeof b.data === 'object' ? b.data : b;
+  const orderId = data.order_id || data.partner_order_id || b.order_id;
+  const status = String(data.status || b.status || '').toLowerCase();
+  const isPaid = ['lunas', 'paid', 'success', 'settled'].includes(status) || Boolean(data.settle_date);
+  if (orderId && isPaid) {
+    const exists = db.get().payments.find((x) => x.ref === orderId);
+    if (exists) payments.markPaid(orderId);
+  }
+  res.json({ ok: true });
 }));
 
 // Infaq rutin

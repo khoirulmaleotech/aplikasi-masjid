@@ -1,12 +1,15 @@
-// Lapisan pembayaran. Provider "mock" membuat pembayaran simulasi yang bisa
-// dilunasi lewat POST /api/payments/:ref/simulate (hanya saat PAYMENT_PROVIDER=mock).
-// Untuk produksi, implementasikan createPayment() dengan Midtrans/Xendit dan
-// panggil markPaid() dari endpoint webhook gateway (verifikasi signature wajib).
+// Lapisan pembayaran.
+// Mendukung provider "digitalcity" (DOKU QRIS via https://digitalcity.id)
+// dan "mock" (simulasi dev via POST /api/payments/:ref/simulate).
 const db = require('./db');
 const { uid, now, ApiError } = require('./util');
 
 const PROVIDER = process.env.PAYMENT_PROVIDER || 'mock';
+const BASE_URL = (process.env.DIGITALCITY_BASE_URL || 'https://digitalcity.id').replace(/\/+$/, '');
+const CALLBACK_URL = process.env.DIGITALCITY_CALLBACK_URL || 'http://157.245.199.198/api/payment/maleo/qrcallback';
+
 const handlers = {}; // kind -> fn(payment)
+let cachedToken = null;
 
 function onPaid(kind, fn) { handlers[kind] = fn; }
 
@@ -16,15 +19,91 @@ function instructionsFor(method, amount, ref) {
   return { type: 'transfer', bank: 'Bank Syariah (rekening DKM)', number: '0000000000', holder: 'DKM Masjid Saifillah', note: 'Transfer lalu tunggu konfirmasi manual DKM' };
 }
 
-function createPayment({ kind, amount, method, targetIds, userId }) {
+async function digitalCityLogin() {
+  const email = process.env.DIGITALCITY_EMAIL;
+  const password = process.env.DIGITALCITY_PASSWORD;
+  if (!email || !password) throw new ApiError(500, 'Kredensial payment gateway belum disetel', 'SERVER');
+
+  const res = await fetch(`${BASE_URL}/api/partners/login/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.token) {
+    throw new ApiError(502, body.message || 'Gagal login ke payment gateway', 'GATEWAY');
+  }
+  cachedToken = body.token;
+  return cachedToken;
+}
+
+async function createDigitalCityQris({ ref, amount, description }) {
+  let token = cachedToken || await digitalCityLogin();
+  const payload = {
+    order_id: ref,
+    basic_price: amount,
+    is_charge_fee_merchant: false,
+    description: description || 'Infaq',
+    callback_url: CALLBACK_URL,
+  };
+
+  let res = await fetch(`${BASE_URL}/api/partners/order_create_by_doku_qris/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Token ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (res.status === 401 || res.status === 403) {
+    token = await digitalCityLogin();
+    res = await fetch(`${BASE_URL}/api/partners/order_create_by_doku_qris/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Token ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+  }
+
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.data || !body.data.payment_code) {
+    throw new ApiError(502, body.message || 'Gagal membuat QRIS di payment gateway', 'GATEWAY');
+  }
+  return body.data;
+}
+
+async function createPayment({ kind, amount, method, targetIds, userId, description }) {
   if (!['qris', 'va', 'tf'].includes(method)) throw new ApiError(400, 'Metode pembayaran tidak dikenal', 'VALIDATION');
   const d = db.get();
-  const ref = 'PAY-' + uid().slice(0, 8).toUpperCase();
+  const ref = 'SAIFIL-' + uid().slice(0, 8).toUpperCase();
+
+  let totalAmount = amount;
+  let expiresAt = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+  let instructions = instructionsFor(method, amount, ref);
+  let gateway = null;
+
+  if (PROVIDER === 'digitalcity' && method === 'qris') {
+    const gw = await createDigitalCityQris({
+      ref,
+      amount,
+      description: description || (kind === 'order' ? 'Belanja Toko Jamaah' : 'Infaq'),
+    });
+    gateway = gw;
+    if (gw.amount) totalAmount = Math.round(Number(gw.amount));
+    instructions = {
+      type: 'qris',
+      qrString: gw.payment_code,
+      note: 'Scan QRIS dengan GoPay, OVO, DANA, atau m-banking',
+    };
+  }
+
   const p = {
-    id: uid(), ref, kind, amount, method, targetIds, userId,
-    status: 'pending', createdAt: now(), paidAt: null,
-    expiresAt: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
-    instructions: instructionsFor(method, amount, ref),
+    id: uid(), ref, kind, basicPrice: amount, amount: totalAmount, method, targetIds, userId,
+    status: 'pending', createdAt: now(), paidAt: null, expiresAt, instructions,
+    ...(gateway ? { gateway } : {}),
   };
   d.payments.push(p);
   db.save();
@@ -42,4 +121,5 @@ function markPaid(ref) {
   db.save();
   return p;
 }
+
 module.exports = { PROVIDER, createPayment, markPaid, onPaid };

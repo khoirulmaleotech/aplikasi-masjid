@@ -14,7 +14,7 @@ function build() {
   if (!adminPass) throw new Error('ADMIN_PASSWORD wajib diisi di production saat membuat database pertama kali');
 
   const users = [{
-    id: uid(), name: 'Pengurus DKM', phone: '6281200000000', email: null, block: '',
+    id: uid(), username: 'admin', name: 'Pengurus DKM', phone: '6281200000000', email: null, block: '',
     role: 'admin', verified: true, passwordHash: bcrypt.hashSync(adminPass, 10),
     settings: { adzan: true, kajian: true, pesanan: true, dark: false }, createdAt: now(),
   }];

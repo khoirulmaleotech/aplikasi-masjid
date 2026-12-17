@@ -27,7 +27,11 @@ function checkOtp(identifier, purpose, code) {
   d.otps = d.otps.filter((x) => x !== o);
   db.save();
 }
-const findUser = (identifier) => db.get().users.find((u) => u.phone === identifier || (u.email && u.email === identifier));
+const findUser = (identifier) => db.get().users.find((u) =>
+  u.phone === identifier ||
+  (u.email && u.email === identifier) ||
+  (u.username && u.username.toLowerCase() === identifier)
+);
 
 r.post('/register', limiter, wrap(async (req, res) => {
   const b = req.body || {};

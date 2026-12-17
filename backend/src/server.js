@@ -1,8 +1,10 @@
+require('./env');
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const db = require('./db');
+const mongo = require('./mongo');
 const { ApiError } = require('./util');
 
 const app = express();
@@ -14,23 +16,32 @@ app.use((_req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'
 
 db.get(); // muat / buat database
 
-app.get('/api/health', (_req, res) => res.json({ ok: true, time: new Date().toISOString() }));
+app.get('/api/health', async (_req, res) => {
+  let mongoStatus = 'disabled';
+  if (mongo.isConfigured()) {
+    try {
+      await mongo.ping();
+      mongoStatus = 'connected';
+    } catch (err) {
+      mongoStatus = 'error: ' + err.message;
+    }
+  }
+  res.json({ ok: true, time: new Date().toISOString(), mongo: mongoStatus });
+});
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api', require('./routes/content'));
 app.use('/api', require('./routes/infaq'));
 app.use('/api', require('./routes/shop'));
+app.use('/admin/api', require('./routes/admin'));
+app.use('/admin', express.static(path.join(__dirname, '..', 'admin')));
 
 const dataDir = path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json'));
 app.use('/uploads', express.static(path.join(dataDir, 'uploads'), { maxAge: '7d' }));
 
 app.use('/api', (_req, _res, next) => next(new ApiError(404, 'Endpoint tidak ditemukan', 'NOT_FOUND')));
 
-// Sajikan build web Flutter bila ada (satu server untuk API + web)
-const webDir = path.join(__dirname, '..', '..', 'mobile', 'build', 'web');
-if (fs.existsSync(webDir)) {
-  app.use(express.static(webDir));
-  app.use((req, res, next) => (req.method === 'GET' ? res.sendFile(path.join(webDir, 'index.html')) : next()));
-}
+// Arahkan root ke panel admin (backend hanya melayani /api, /uploads, dan /admin)
+app.get('/', (_req, res) => res.redirect('/admin/'));
 
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
@@ -43,6 +54,15 @@ app.use((err, _req, res, _next) => {
 
 const PORT = process.env.PORT || 3000;
 if (require.main === module) {
-  app.listen(PORT, () => console.log(`API Masjid Saifillah berjalan di http://localhost:${PORT}`));
+  db.init()
+    .then(() => {
+      if (mongo.isConfigured()) console.log('Database dimuat dan tersinkron dengan MongoDB.');
+    })
+    .catch((err) => {
+      console.error('Peringatan: gagal konek ke MongoDB saat startup, memakai db.json lokal:', err.message);
+    })
+    .finally(() => {
+      app.listen(PORT, () => console.log(`API Masjid Saifillah berjalan di http://localhost:${PORT}`));
+    });
 }
 module.exports = app;

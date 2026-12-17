@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Masjid Saifillah — Admin</title>
+  <style>
+    :root {
+      --bg: #f6efe4;
+      --card: #ffffff;
+      --border: #dcccb7;
+      --text: #2e1f14;
+      --muted: #6b5444;
+      --primary: #0a4a69;
+      --primary-hover: #083952;
+      --accent: #0f6a96;
+      --sand: #e9d9c4;
+      --brown: #7b4a2b;
+      --danger: #b3261e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 16px; font-weight: 600; }
+    header .user-bar { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover { background: var(--primary); }
+    button.danger { background: #fff; color: var(--danger); border-color: #f3c5c0; }
+    button.danger:hover { background: #fef3f2; }
+    .login-wrap {
+      max-width: 380px;
+      margin: 72px auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    }
+    .login-wrap h2 { margin: 0 0 6px; font-size: 18px; }
+    .login-wrap p { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; margin-bottom: 4px; font-weight: 500; font-size: 13px; }
+    .field input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .err { color: var(--danger); font-size: 13px; margin-top: 8px; }
+    .layout { display: grid; grid-template-columns: 230px 1fr; min-height: calc(100vh - 49px); }
+    aside {
+      background: var(--card);
+      border-right: 1px solid var(--border);
+      padding: 12px;
+    }
+    aside .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--muted);
+      margin: 8px 8px 6px;
+    }
+    .nav-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-bottom: 2px;
+    }
+    .nav-item:hover { background: var(--sand); }
+    .nav-item.active { background: var(--primary); color: #fff; font-weight: 600; }
+    .badge {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.08);
+    }
+    .nav-item.active .badge { background: rgba(255, 255, 255, 0.22); }
+    main { padding: 20px; overflow-x: auto; }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .toolbar h2 { margin: 0; font-size: 18px; }
+    .toolbar-right { display: flex; gap: 8px; align-items: center; }
+    .search {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      min-width: 220px;
+      font-size: 13px;
+    }
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    th { background: var(--bg); font-size: 12px; color: var(--muted); font-weight: 600; }
+    tr:hover td { background: #fbf8f3; }
+    .actions { display: flex; gap: 6px; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border-radius: 10px;
+      width: 100%;
+      max-width: 640px;
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+    }
+    .modal h3 { margin: 0 0 10px; font-size: 16px; }
+    .modal textarea {
+      width: 100%;
+      min-height: 300px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    pre.obj-view {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+    }
+    @media (max-width: 768px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { border-right: 0; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Masjid Saifillah — Administrasi</h1>
+    <div class="user-bar" id="userBar" style="display:none;">
+      <span id="userLabel"></span>
+      <button onclick="logout()">Keluar</button>
+    </div>
+  </header>
+
+  <div id="loginView" class="login-wrap" style="display:none;">
+    <h2>Masuk Admin DKM</h2>
+    <p>Gunakan akun pengurus DKM (username: <code>admin</code> atau nomor <code>6281200000000</code>).</p>
+    <form onsubmit="handleLogin(event)">
+      <div class="field">
+        <label>Username / Nomor HP / Email</label>
+        <input id="loginId" type="text" placeholder="admin" required />
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input id="loginPass" type="password" placeholder="••••••••" required />
+      </div>
+      <button class="primary" type="submit" style="width:100%;">Masuk</button>
+      <div id="loginErr" class="err"></div>
+    </form>
+  </div>
+
+  <div id="appView" class="layout" style="display:none;">
+    <aside>
+      <div class="section-title">Model / Koleksi</div>
+      <div id="navList"></div>
+    </aside>
+    <main>
+      <div class="toolbar">
+        <h2 id="colTitle">Pilih koleksi</h2>
+        <div class="toolbar-right">
+          <input id="searchBox" class="search" type="search" placeholder="Cari data..." oninput="renderCurrent()" />
+          <button class="primary" id="addBtn" onclick="openAddModal()" style="display:none;">+ Tambah</button>
+          <button id="editObjBtn" onclick="openEditSingleton()" style="display:none;">Edit Pengaturan</button>
+        </div>
+      </div>
+      <div id="contentArea"></div>
+    </main>
+  </div>
+
+  <div id="modalBackdrop" class="modal-backdrop">
+    <div class="modal">
+      <h3 id="modalTitle">Edit Data</h3>
+      <textarea id="modalJson"></textarea>
+      <div id="modalErr" class="err"></div>
+      <div class="modal-footer">
+        <button onclick="closeModal()">Batal</button>
+        <button class="primary" onclick="saveModal()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TOKEN_KEY = 'masjid_admin_token';
+    let collections = [];
+    let current = null;
+    let currentData = null;
+    let modalMode = null; // 'add' | 'edit'
+    let editingId = null;
+
+    function getToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
+    function setToken(t) { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); }
+
+    async function api(path, opts = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+      const t = getToken();
+      if (t) headers.Authorization = 'Bearer ' + t;
+      const res = await fetch(path, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Permintaan gagal');
+      return data;
+    }
+
+    async function init() {
+      if (!getToken()) return showLogin();
+      try {
+        const me = await api('/api/auth/me');
+        if (!me.user || me.user.role !== 'admin') throw new Error('Bukan akun admin DKM');
+        document.getElementById('userLabel').textContent = `${me.user.name} (${me.user.phone})`;
+        document.getElementById('userBar').style.display = 'flex';
+        document.getElementById('loginView').style.display = 'none';
+        document.getElementById('appView').style.display = 'grid';
+        await loadCollections();
+      } catch (e) {
+        setToken('');
+        showLogin(e.message);
+      }
+    }
+
+    function showLogin(msg = '') {
+      document.getElementById('userBar').style.display = 'none';
+      document.getElementById('appView').style.display = 'none';
+      document.getElementById('loginView').style.display = 'block';
+      document.getElementById('loginErr').textContent = msg;
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      document.getElementById('loginErr').textContent = '';
+      try {
+        const identifier = document.getElementById('loginId').value.trim();
+        const password = document.getElementById('loginPass').value;
+        const data = await api('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ identifier, password }),
+        });
+        if (!data.user || data.user.role !== 'admin') {
+          throw new Error('Akun ini bukan pengurus DKM (admin)');
+        }
+        setToken(data.token);
+        await init();
+      } catch (err) {
+        document.getElementById('loginErr').textContent = err.message;
+      }
+    }
+
+    function logout() {
+      setToken('');
+      showLogin();
+    }
+
+    async function loadCollections() {
+      const res = await api('/admin/api/collections');
+      collections = res.collections;
+      renderNav();
+      if (!current && collections.length) await selectCollection(collections[0].name);
+    }
+
+    function renderNav() {
+      const el = document.getElementById('navList');
+      el.innerHTML = collections.map((c) => `
+        <div class="nav-item ${current === c.name ? 'active' : ''}" onclick="selectCollection('${c.name}')">
+          <span>${c.name}</span>
+          <span class="badge">${c.count}</span>
+        </div>
+      `).join('');
+    }
+
+    async function selectCollection(name) {
+      current = name;
+      renderNav();
+      document.getElementById('colTitle').textContent = name;
+      document.getElementById('searchBox').value = '';
+      currentData = await api('/admin/api/collections/' + encodeURIComponent(name));
+      renderCurrent();
+    }
+
+    function fmtCell(v) {
+      if (v === null || v === undefined) return '';
+      if (typeof v === 'object') return JSON.stringify(v);
+      return String(v);
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderCurrent() {
+      if (!currentData) return;
+      const area = document.getElementById('contentArea');
+      const addBtn = document.getElementById('addBtn');
+      const editObjBtn = document.getElementById('editObjBtn');
+
+      if (currentData.type === 'object') {
+        addBtn.style.display = 'none';
+        editObjBtn.style.display = 'inline-block';
+        area.innerHTML = `<pre class="obj-view">${esc(JSON.stringify(currentData.item, null, 2))}</pre>`;
+        return;
+      }
+
+      addBtn.style.display = 'inline-block';
+      editObjBtn.style.display = 'none';
+      const q = document.getElementById('searchBox').value.trim().toLowerCase();
+      const items = (currentData.items || []).filter((item) =>
+        !q || JSON.stringify(item).toLowerCase().includes(q)
+      );
+
+      if (!items.length) {
+        area.innerHTML = '<div class="table-wrap" style="padding:20px;color:#616e7c;">Tidak ada data.</div>';
+        return;
+      }
+
+      const keys = [];
+      for (const it of items.slice(0, 20)) {
+        for (const k of Object.keys(it)) {
+          if (k !== '_idx' && !keys.includes(k)) keys.push(k);
+        }
+      }
+      const cols = keys.slice(0, 7);
+
+      area.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                ${cols.map((c) => `<th>${esc(c)}</th>`).join('')}
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${items.map((it) => {
+                const rowId = it.id ? String(it.id) : '_idx_' + it._idx;
+                return `
+                  <tr>
+                    ${cols.map((c) => `<td title="${esc(fmtCell(it[c]))}">${esc(fmtCell(it[c]))}</td>`).join('')}
+                    <td>
+                      <div class="actions">
+                        <button onclick="openEditModal('${esc(rowId)}')">Edit</button>
+                        <button class="danger" onclick="deleteItem('${esc(rowId)}')">Hapus</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function openAddModal() {
+      modalMode = 'add';
+      editingId = null;
+      document.getElementById('modalTitle').textContent = `Tambah ${current}`;
+      const sample = (currentData.items && currentData.items[0]) ? { ...currentData.items[0] } : {};
+      delete sample.id;
+      delete sample._idx;
+      delete sample.createdAt;
+      if (current === 'users') sample.password = 'masjid12345';
+      document.getElementById('modalJson').value = JSON.stringify(sample, null, 2);
+      document.getElementById('modalErr').textContent = '';
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function openEditModal(rowId) {
+      modalMode = 'edit';
+      editingId = rowId;
+      const item = (currentData.items || []).find((it) => (it.id ? String(it.id) : '_idx_' + it._idx) === rowId);
+      const copy = { ...item };
+      delete copy._idx;
+      document.getElementById('modalTitle').textContent = `Edit ${current} (${rowId})`;
+      document.getElementById('modalJson').value = JSON.stringify(copy, null, 2);
+      document.getElementById('modalErr').textContent = '';
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function openEditSingleton() {
+      modalMode = 'edit';
+      editingId = '_singleton';
+      document.getElementById('modalTitle').textContent = `Edit ${current}`;
+      document.getElementById('modalJson').value = JSON.stringify(currentData.item, null, 2);
+      document.getElementById('modalErr').textContent = '';
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.remove('open');
+    }
+
+    async function saveModal() {
+      const errEl = document.getElementById('modalErr');
+      errEl.textContent = '';
+      let parsed;
+      try {
+        parsed = JSON.parse(document.getElementById('modalJson').value);
+      } catch (e) {
+        errEl.textContent = 'Format JSON tidak valid: ' + e.message;
+        return;
+      }
+      try {
+        if (modalMode === 'add') {
+          await api(`/admin/api/collections/${encodeURIComponent(current)}`, {
+            method: 'POST',
+            body: JSON.stringify(parsed),
+          });
+        } else {
+          await api(`/admin/api/collections/${encodeURIComponent(current)}/${encodeURIComponent(editingId)}`, {
+            method: 'PUT',
+            body: JSON.stringify(parsed),
+          });
+        }
+        closeModal();
+        await loadCollections();
+        await selectCollection(current);
+      } catch (e) {
+        errEl.textContent = e.message;
+      }
+    }
+
+    async function deleteItem(rowId) {
+      if (!confirm('Yakin ingin menghapus data ini?')) return;
+      try {
+        await api(`/admin/api/collections/${encodeURIComponent(current)}/${encodeURIComponent(rowId)}`, {
+          method: 'DELETE',
+        });
+        await loadCollections();
+        await selectCollection(current);
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

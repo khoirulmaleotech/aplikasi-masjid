@@ -1,0 +1,15 @@
+[Unit]
+Description=Masjid Saifillah REST API & Admin
+After=network.target
+
+[Service]
+Type=simple
+User=maleo
+WorkingDirectory=/home/maleo/aplikasi-masjid/backend
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

@@ -20,7 +20,8 @@ function normalizePhone(v) {
 }
 function normalizeIdentifier(v) {
   const s = String(v || '').trim().toLowerCase();
-  return s.includes('@') ? s : normalizePhone(s);
+  if (s.includes('@') || /[a-z]/.test(s)) return s;
+  return normalizePhone(s);
 }
 function requireFields(body, fields) {
   for (const f of fields) {

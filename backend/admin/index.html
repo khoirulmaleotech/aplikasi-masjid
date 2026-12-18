@@ -233,6 +233,61 @@
     .icon-status.visible { color: var(--accent); background: #eef7fb; border-color: #cde6f2; }
     .icon-status.hidden { color: var(--muted); background: var(--muted-bg); }
     .actions { display: flex; gap: 6px; }
+    .dt-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .dt-search {
+      padding: 7px 11px;
+      border: 1px solid var(--input);
+      border-radius: var(--radius);
+      min-width: 220px;
+      font-size: 13px;
+      background: var(--card);
+      color: var(--text);
+    }
+    .dt-size {
+      padding: 6px 10px;
+      border: 1px solid var(--input);
+      border-radius: var(--radius);
+      font-size: 12.5px;
+      background: var(--card);
+      color: var(--text);
+    }
+    .dt-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .dt-pagination {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .dt-page-btn {
+      padding: 5px 10px;
+      font-size: 12.5px;
+      min-width: 32px;
+    }
+    .dt-page-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .dt-page-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -1750,28 +1805,117 @@
       </span>`;
     }
 
-    function renderDataTable({ columns, rows, emptyText = 'Tidak ada data.' }) {
-      if (!rows || !rows.length) {
-        return `<div class="table-wrap" style="padding:20px;color:var(--muted);">${esc(emptyText)}</div>`;
+    const DT_REGISTRY = {};
+    const DT_STATE = {};
+    let dtSeq = 0;
+
+    function dtFilterRows(rows, q) {
+      const term = String(q || '').trim().toLowerCase();
+      if (!term) return rows;
+      return rows.filter((r) => JSON.stringify(r).toLowerCase().includes(term));
+    }
+
+    function renderDataTableBody(id) {
+      const cfg = DT_REGISTRY[id];
+      const st = DT_STATE[id];
+      if (!cfg || !st) return '';
+      const filtered = dtFilterRows(cfg.rows, st.q);
+      const total = filtered.length;
+      if (!total) {
+        return `<div class="table-wrap" style="padding:20px;color:var(--muted);">${esc(st.q ? 'Tidak ada data yang cocok dengan pencarian.' : cfg.emptyText)}</div>`;
       }
+      const totalPages = Math.max(1, Math.ceil(total / st.pageSize));
+      if (st.page > totalPages) st.page = totalPages;
+      if (st.page < 1) st.page = 1;
+      const start = (st.page - 1) * st.pageSize;
+      const pageRows = filtered.slice(start, start + st.pageSize);
+      const end = start + pageRows.length;
+
+      const pages = [];
+      for (let p = 1; p <= totalPages; p++) {
+        if (p === 1 || p === totalPages || Math.abs(p - st.page) <= 1) {
+          pages.push(p);
+        } else if (pages[pages.length - 1] !== '...') {
+          pages.push('...');
+        }
+      }
+
       return `
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th class="col-no">No</th>
-                ${columns.map((col) => `<th class="${col.center ? 'col-center' : ''}">${esc(col.label)}</th>`).join('')}
+                ${cfg.columns.map((col) => `<th class="${col.center ? 'col-center' : ''}">${esc(col.label)}</th>`).join('')}
               </tr>
             </thead>
             <tbody>
-              ${rows.map((row, i) => `
+              ${pageRows.map((row, i) => `
                 <tr>
-                  <td class="col-no">${i + 1}</td>
-                  ${columns.map((col) => `<td class="${col.center ? 'col-center' : ''}" ${col.title ? `title="${esc(col.title(row))}"` : ''}>${col.render(row, i)}</td>`).join('')}
+                  <td class="col-no">${start + i + 1}</td>
+                  ${cfg.columns.map((col) => `<td class="${col.center ? 'col-center' : ''}" ${col.title ? `title="${esc(col.title(row))}"` : ''}>${col.render(row, start + i)}</td>`).join('')}
                 </tr>
               `).join('')}
             </tbody>
           </table>
+        </div>
+        <div class="dt-footer">
+          <div>Menampilkan ${start + 1}–${end} dari ${total} data${st.q ? ` (difilter dari ${cfg.rows.length})` : ''}</div>
+          <div class="dt-pagination">
+            <button type="button" class="dt-page-btn" ${st.page <= 1 ? 'disabled' : ''} onclick="dtSetPage('${id}', ${st.page - 1})">‹ Prev</button>
+            ${pages.map((p) => p === '...'
+              ? '<span style="padding:0 4px;">…</span>'
+              : `<button type="button" class="dt-page-btn ${p === st.page ? 'active' : ''}" onclick="dtSetPage('${id}', ${p})">${p}</button>`
+            ).join('')}
+            <button type="button" class="dt-page-btn" ${st.page >= totalPages ? 'disabled' : ''} onclick="dtSetPage('${id}', ${st.page + 1})">Next ›</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function dtSetSearch(id, val) {
+      if (!DT_STATE[id]) return;
+      DT_STATE[id].q = val;
+      DT_STATE[id].page = 1;
+      const el = document.getElementById('dt-body-' + id);
+      if (el) el.innerHTML = renderDataTableBody(id);
+    }
+
+    function dtSetPage(id, page) {
+      if (!DT_STATE[id]) return;
+      DT_STATE[id].page = page;
+      const el = document.getElementById('dt-body-' + id);
+      if (el) el.innerHTML = renderDataTableBody(id);
+    }
+
+    function dtSetPageSize(id, size) {
+      if (!DT_STATE[id]) return;
+      DT_STATE[id].pageSize = Number(size) || 10;
+      DT_STATE[id].page = 1;
+      const el = document.getElementById('dt-body-' + id);
+      if (el) el.innerHTML = renderDataTableBody(id);
+    }
+
+    function renderDataTable({ id, columns, rows = [], emptyText = 'Tidak ada data.', defaultPageSize = 10, searchPlaceholder = 'Cari di tabel...' }) {
+      const tid = id || ('tbl_' + (++dtSeq));
+      DT_REGISTRY[tid] = { columns, rows, emptyText };
+      if (!DT_STATE[tid]) {
+        DT_STATE[tid] = { q: '', page: 1, pageSize: defaultPageSize };
+      }
+      const st = DT_STATE[tid];
+      return `
+        <div id="dt-${tid}">
+          <div class="dt-toolbar">
+            <input type="search" class="dt-search" placeholder="${esc(searchPlaceholder)}" value="${esc(st.q)}" oninput="dtSetSearch('${tid}', this.value)" />
+            <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);">
+              <span>Tampil</span>
+              <select class="dt-size" onchange="dtSetPageSize('${tid}', this.value)">
+                ${[5, 10, 25, 50, 100].map((n) => `<option value="${n}" ${st.pageSize === n ? 'selected' : ''}>${n}</option>`).join('')}
+              </select>
+              <span>baris</span>
+            </div>
+          </div>
+          <div id="dt-body-${tid}">${renderDataTableBody(tid)}</div>
         </div>
       `;
     }

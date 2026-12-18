@@ -32,10 +32,14 @@ const pubOrder = (o) => {
   return { id: o.id, no: o.no, status: o.status, items: o.items, subtotal: o.subtotal, deliveryFee: o.deliveryFee, total: o.subtotal + o.deliveryFee, pickup: o.pickup, paymentRef: o.paymentRef, createdAt: o.createdAt, updatedAt: o.updatedAt, merchant: m ? { id: m.id, name: m.name } : null, buyerName: buyer ? buyer.name : '' };
 };
 
-// Pesanan yang tidak dibayar dalam 30 menit dibatalkan dan stoknya dikembalikan
+// Pesanan yang tidak dibayar dalam 30 menit dibatalkan dan stoknya dikembalikan (dicek maks. setiap 30 detik)
+let lastSweepAt = 0;
 function sweepExpired() {
+  const nowMs = Date.now();
+  if (nowMs - lastSweepAt < 30_000) return;
+  lastSweepAt = nowMs;
   const d = db.get();
-  const limit = Date.now() - 30 * 60_000;
+  const limit = nowMs - 30 * 60_000;
   let changed = false;
   for (const o of d.orders) {
     if (o.status === 'pending_payment' && new Date(o.createdAt).getTime() < limit) {

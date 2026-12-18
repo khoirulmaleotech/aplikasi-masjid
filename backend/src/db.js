@@ -1,5 +1,5 @@
-// Penyimpanan hybrid: JSON lokal + sinkronisasi otomatis ke MongoDB (jika MONGODB_URI disetel).
-// Semua endpoint tetap memakai db.get() dan db.save() tanpa perlu diubah satu per satu.
+// Penyimpanan hybrid teroptimasi: cache memori + tulis lokal non-blocking + sinkronisasi
+// MongoDB per-koleksi (hanya koleksi yang berubah) dengan debounce agar hemat CPU & I/O.
 const fs = require('fs');
 const path = require('path');
 const mongo = require('./mongo');
@@ -12,13 +12,37 @@ const LIST_KEYS = [
 ];
 
 let data = null;
+let syncTimer = null;
 let syncChain = Promise.resolve();
+const lastSynced = {}; // key -> serialized JSON string terakhir yang tersinkron ke MongoDB
 
-function writeLocalFile(snapshot) {
+function serializeMeta(snapshot) {
+  return JSON.stringify({
+    counters: snapshot.counters || {},
+    settings: snapshot.settings || {},
+    _campaignId: snapshot._campaignId || null,
+  });
+}
+
+function recordBaseline(snapshot) {
+  for (const key of LIST_KEYS) {
+    lastSynced[key] = JSON.stringify(Array.isArray(snapshot[key]) ? snapshot[key] : []);
+  }
+  lastSynced.app_meta = serializeMeta(snapshot);
+}
+
+function writeLocalFileSync(snapshot) {
   fs.mkdirSync(path.dirname(FILE), { recursive: true });
   const tmp = FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(snapshot, null, 2));
   fs.renameSync(tmp, FILE);
+}
+
+async function writeLocalFileAsync(jsonText) {
+  await fs.promises.mkdir(path.dirname(FILE), { recursive: true });
+  const tmp = FILE + '.tmp';
+  await fs.promises.writeFile(tmp, jsonText);
+  await fs.promises.rename(tmp, FILE);
 }
 
 function loadLocalOrSeed() {
@@ -26,30 +50,60 @@ function loadLocalOrSeed() {
     return JSON.parse(fs.readFileSync(FILE, 'utf8'));
   }
   const built = require('./seed').build();
-  writeLocalFile(built);
+  writeLocalFileSync(built);
   return built;
 }
 
-async function writeAllToMongo(snapshot) {
+async function ensureIndexes(mdb) {
+  await Promise.all([
+    mdb.collection('users').createIndex({ id: 1 }),
+    mdb.collection('users').createIndex({ phone: 1 }),
+    mdb.collection('payments').createIndex({ ref: 1 }),
+    mdb.collection('donations').createIndex({ id: 1 }),
+    mdb.collection('donations').createIndex({ userId: 1, status: 1 }),
+    mdb.collection('orders').createIndex({ id: 1 }),
+    mdb.collection('orders').createIndex({ buyerId: 1 }),
+    mdb.collection('orders').createIndex({ merchantId: 1 }),
+    mdb.collection('products').createIndex({ id: 1 }),
+    mdb.collection('products').createIndex({ merchantId: 1 }),
+  ]).catch(() => {});
+}
+
+async function syncDirtyToMongo(snapshot, forceAll = false) {
   const mdb = await mongo.getDb();
+  const tasks = [];
+
   for (const key of LIST_KEYS) {
-    const col = mdb.collection(key);
     const docs = Array.isArray(snapshot[key]) ? snapshot[key] : [];
-    await col.deleteMany({});
-    if (docs.length > 0) {
-      await col.insertMany(docs.map((d) => ({ ...d })));
-    }
+    const serialized = JSON.stringify(docs);
+    if (!forceAll && lastSynced[key] === serialized) continue;
+
+    tasks.push((async () => {
+      const col = mdb.collection(key);
+      await col.deleteMany({});
+      if (docs.length > 0) {
+        await col.insertMany(JSON.parse(serialized));
+      }
+      lastSynced[key] = serialized;
+    })());
   }
-  await mdb.collection('app_meta').replaceOne(
-    { _id: 'singleton' },
-    {
-      _id: 'singleton',
-      counters: snapshot.counters || {},
-      settings: snapshot.settings || {},
-      _campaignId: snapshot._campaignId || null,
-    },
-    { upsert: true },
-  );
+
+  const metaJson = serializeMeta(snapshot);
+  if (forceAll || lastSynced.app_meta !== metaJson) {
+    tasks.push((async () => {
+      const meta = JSON.parse(metaJson);
+      await mdb.collection('app_meta').replaceOne(
+        { _id: 'singleton' },
+        { _id: 'singleton', ...meta },
+        { upsert: true },
+      );
+      lastSynced.app_meta = metaJson;
+    })());
+  }
+
+  if (tasks.length > 0) {
+    await Promise.all(tasks);
+  }
 }
 
 async function readAllFromMongo() {
@@ -63,42 +117,54 @@ async function readAllFromMongo() {
     settings: (meta && meta.settings) || {},
     _campaignId: (meta && meta._campaignId) || null,
   };
-  for (const key of LIST_KEYS) {
-    const docs = await mdb.collection(key).find({}, { projection: { _id: 0 } }).toArray();
-    loaded[key] = docs;
-  }
+  await Promise.all(
+    LIST_KEYS.map(async (key) => {
+      loaded[key] = await mdb.collection(key).find({}, { projection: { _id: 0 } }).toArray();
+    }),
+  );
   return loaded;
 }
 
-function queueMongoSync(snapshot) {
-  if (!mongo.isConfigured()) return Promise.resolve();
-  const clone = JSON.parse(JSON.stringify(snapshot));
+function scheduleBackgroundSync() {
+  if (!data) return;
+  const localText = JSON.stringify(data, null, 2);
   syncChain = syncChain
-    .then(() => writeAllToMongo(clone))
-    .catch((err) => console.error('Gagal sinkron ke MongoDB:', err.message));
-  return syncChain;
+    .then(() => writeLocalFileAsync(localText))
+    .catch((err) => console.error('Gagal menulis db.json:', err.message));
+
+  if (!mongo.isConfigured()) return;
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    syncTimer = null;
+    if (!data) return;
+    syncChain = syncChain
+      .then(() => syncDirtyToMongo(data, false))
+      .catch((err) => console.error('Gagal sinkron ke MongoDB:', err.message));
+  }, 150);
 }
 
 async function init() {
   if (!mongo.isConfigured()) {
     return get();
   }
+  const mdb = await mongo.getDb();
+  await ensureIndexes(mdb);
+
   const fromMongo = await readAllFromMongo();
   if (fromMongo) {
     data = fromMongo;
-    writeLocalFile(data);
+    recordBaseline(data);
+    writeLocalFileSync(data);
     return data;
   }
-  // MongoDB masih kosong: isi dari db.json atau seed awal
   data = loadLocalOrSeed();
-  await writeAllToMongo(data);
+  await syncDirtyToMongo(data, true);
   return data;
 }
 
 function save() {
   if (!data) return;
-  writeLocalFile(data);
-  queueMongoSync(data);
+  scheduleBackgroundSync();
 }
 
 function get() {
@@ -109,9 +175,9 @@ function get() {
 
 async function reset() {
   data = require('./seed').build();
-  writeLocalFile(data);
+  writeLocalFileSync(data);
   if (mongo.isConfigured()) {
-    await writeAllToMongo(data);
+    await syncDirtyToMongo(data, true);
   }
   return data;
 }

@@ -34,6 +34,7 @@ app.use('/api', require('./routes/infaq'));
 app.use('/api', require('./routes/shop'));
 app.use('/admin/api', require('./routes/admin'));
 app.use('/admin', express.static(path.join(__dirname, '..', 'admin')));
+app.get('/privacy-policy', (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'privacy-policy.html')));
 
 const dataDir = path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json'));
 app.use('/uploads', express.static(path.join(dataDir, 'uploads'), { maxAge: '7d' }));

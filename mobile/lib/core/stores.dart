@@ -105,10 +105,13 @@ class CartItem {
 class CartStore extends ChangeNotifier {
   final List<CartItem> items = [];
   SharedPreferences? _p;
+  String? _userId;
 
-  Future<void> init() async {
-    _p = await SharedPreferences.getInstance();
-    final raw = _p!.getString('cart');
+  String get _key => _userId == null ? 'cart_guest' : 'cart_$_userId';
+
+  void _load() {
+    items.clear();
+    final raw = _p?.getString(_key);
     if (raw != null) {
       try {
         for (final e in jsonDecode(raw) as List) {
@@ -118,11 +121,24 @@ class CartStore extends ChangeNotifier {
     }
   }
 
+  Future<void> init([String? userId]) async {
+    _p = await SharedPreferences.getInstance();
+    _userId = userId;
+    _load();
+  }
+
+  void setUser(String? userId) {
+    if (_userId == userId) return;
+    _userId = userId;
+    _load();
+    notifyListeners();
+  }
+
   int get count => items.fold(0, (s, i) => s + i.qty);
   int get subtotal => items.fold(0, (s, i) => s + i.price * i.qty);
 
   void _save() {
-    _p?.setString('cart', jsonEncode(items.map((e) => e.toJson()).toList()));
+    _p?.setString(_key, jsonEncode(items.map((e) => e.toJson()).toList()));
     notifyListeners();
   }
 

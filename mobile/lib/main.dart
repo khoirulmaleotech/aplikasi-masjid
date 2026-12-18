@@ -11,7 +11,9 @@ Future<void> main() async {
   final api = Api(resolveApiBase());
   final auth = AuthStore(api);
   final cart = CartStore();
-  await Future.wait([auth.init(), cart.init()]);
+  await auth.init();
+  await cart.init(auth.user?['id'] as String?);
+  auth.addListener(() => cart.setUser(auth.user?['id'] as String?));
   final reminders = LocalReminders(api, auth);
   runApp(MultiProvider(
     providers: [

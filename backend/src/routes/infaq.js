@@ -31,7 +31,8 @@ const cleanCategory = (c) => ({ id: c.id, name: c.name, desc: c.desc, icon: c.ic
 r.get('/infaq/categories', (_req, res) => res.json({ items: db.get().categories.filter((c) => !c.hidden).map(cleanCategory) }));
 
 r.get('/infaq/featured', (_req, res) => {
-  const c = db.get().campaigns.find((x) => x.featured && x.active);
+  const active = db.get().campaigns.filter((x) => x.active === true);
+  const c = active.find((x) => x.featured) || active[0] || null;
   if (!c) return res.json({ campaign: null });
   const daysLeft = Math.max(0, Math.ceil((new Date(c.deadline) - Date.now()) / 86400000));
   res.json({ campaign: { ...c, daysLeft } });

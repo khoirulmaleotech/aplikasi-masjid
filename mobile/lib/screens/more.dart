@@ -62,7 +62,7 @@ class AccountScreen extends StatelessWidget {
         ]),
         group('Layanan masjid', [
           MenuTile(icon: Icons.account_balance_wallet_outlined, title: 'Laporan kas', subtitle: 'Transparansi pemasukan & pengeluaran', onTap: () => context.push('/laporan')),
-          MenuTile(icon: Icons.videocam_outlined, title: 'CCTV masjid', subtitle: 'Pantau area umum', onTap: () => context.push('/cctv')),
+          if (false) MenuTile(icon: Icons.videocam_outlined, title: 'CCTV masjid', subtitle: 'Pantau area umum', onTap: () => context.push('/cctv')),
           MenuTile(icon: Icons.explore_outlined, title: 'Arah kiblat', subtitle: 'Kompas & jadwal sholat', onTap: () => context.push('/kiblat')),
           MenuTile(icon: Icons.event_outlined, title: 'Kegiatan & pengumuman', subtitle: 'Agenda DKM dan RT', onTap: () => context.push('/kegiatan')),
         ]),

@@ -125,7 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _Quick(Icons.volunteer_activism, 'Infaq', () => context.go('/infaq')),
                   _Quick(Icons.storefront, 'Toko', () => context.go('/toko')),
                   _Quick(Icons.menu_book, 'Kajian', () => context.go('/kajian')),
-                  _Quick(Icons.videocam_outlined, 'CCTV', () => context.push('/cctv')),
+                  if (false) _Quick(Icons.videocam_outlined, 'CCTV', () => context.push('/cctv')),
                   _Quick(Icons.receipt_long_outlined, 'Laporan', () => context.push('/laporan')),
                   _Quick(Icons.event_outlined, 'Kegiatan', () => context.push('/kegiatan')),
                   _Quick(Icons.explore_outlined, 'Arah Kiblat', () => context.push('/kiblat')),

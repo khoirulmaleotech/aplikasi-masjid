@@ -94,6 +94,8 @@
       font-size: 13px;
       font-weight: 500;
       line-height: 1.25;
+      white-space: nowrap;
+      word-break: normal;
       box-shadow: var(--shadow-sm);
       transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
@@ -208,10 +210,11 @@
       border: 1px solid var(--border);
       vertical-align: middle;
       white-space: normal;
-      word-break: break-word;
+      overflow-wrap: break-word;
+      word-break: normal;
       font-size: 13px;
     }
-    th { background: var(--muted-bg); font-size: 12px; color: var(--text); font-weight: 600; }
+    th { background: var(--muted-bg); font-size: 12px; color: var(--text); font-weight: 600; white-space: nowrap; }
     th.col-no, td.col-no { width: 52px; text-align: center; color: var(--muted); }
     td.col-center, th.col-center { text-align: center; }
     tr:hover td { background: #fbf7f0; }
@@ -232,7 +235,7 @@
     }
     .icon-status.visible { color: var(--accent); background: #eef7fb; border-color: #cde6f2; }
     .icon-status.hidden { color: var(--muted); background: var(--muted-bg); }
-    .actions { display: flex; gap: 6px; }
+    .actions { display: flex; gap: 6px; white-space: nowrap; flex-wrap: nowrap; }
     .dt-toolbar {
       display: flex;
       justify-content: space-between;
@@ -422,6 +425,8 @@
       color: var(--text);
       border: 1px solid var(--border);
       font-weight: 600;
+      white-space: nowrap;
+      word-break: normal;
     }
     .pill.paid { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
     .pill.pending { background: #fffbeb; color: #b45309; border-color: #fde68a; }
@@ -502,6 +507,15 @@
       </a>
       <a id="kasNavItem" class="nav-item" href="/admin/kas" onclick="event.preventDefault(); goRoute('kas')">
         <span>Saldo Kas</span>
+      </a>
+      <a id="kajianNavItem" class="nav-item" href="/admin/kajian" onclick="event.preventDefault(); goRoute('kajian')">
+        <span>Kajian</span>
+      </a>
+      <a id="kegiatanNavItem" class="nav-item" href="/admin/kegiatan" onclick="event.preventDefault(); goRoute('kegiatan')">
+        <span>Kegiatan</span>
+      </a>
+      <a id="pengaturanNavItem" class="nav-item" href="/admin/pengaturan" onclick="event.preventDefault(); goRoute('pengaturan')">
+        <span>Pengaturan</span>
       </a>
       <div class="nav-group-label">Infaq &amp; Keperluan</div>
       <a id="infaqNavItem" class="nav-item nav-sub" href="/admin/infaq" onclick="event.preventDefault(); goRoute('infaq')">
@@ -675,6 +689,29 @@
       await syncRouteFromHash();
     }
 
+    const COLLECTION_LABELS = {
+      users: 'Pengguna',
+      categories: 'Keperluan Infaq',
+      campaigns: 'Program Infaq',
+      kajian: 'Kajian',
+      kegiatan: 'Kegiatan',
+      cashEntries: 'Mutasi Kas',
+      donations: 'Donasi Infaq',
+      payments: 'Pembayaran',
+      recurring: 'Infaq Rutin',
+      merchants: 'Toko',
+      products: 'Produk',
+      orders: 'Pesanan',
+      cameras: 'Kamera CCTV',
+      faq: 'FAQ Bantuan',
+      notifications: 'Notifikasi',
+      reminders: 'Pengingat Kajian',
+      otps: 'Kode OTP',
+      settings: 'Pengaturan',
+      counters: 'Penomoran',
+    };
+    const collectionLabel = (name) => COLLECTION_LABELS[name] || name;
+
     function renderNav() {
       const dashItem = document.getElementById('dashNavItem');
       if (dashItem) dashItem.className = `nav-item ${current === '__dashboard__' ? 'active' : ''}`;
@@ -682,6 +719,12 @@
       if (usersItem) usersItem.className = `nav-item ${current === '__pengguna__' ? 'active' : ''}`;
       const kasItem = document.getElementById('kasNavItem');
       if (kasItem) kasItem.className = `nav-item ${current === '__kas__' ? 'active' : ''}`;
+      const kajianItem = document.getElementById('kajianNavItem');
+      if (kajianItem) kajianItem.className = `nav-item ${current === '__kajian__' ? 'active' : ''}`;
+      const kegiatanItem = document.getElementById('kegiatanNavItem');
+      if (kegiatanItem) kegiatanItem.className = `nav-item ${current === '__kegiatan__' ? 'active' : ''}`;
+      const pengaturanItem = document.getElementById('pengaturanNavItem');
+      if (pengaturanItem) pengaturanItem.className = `nav-item ${current === '__pengaturan__' ? 'active' : ''}`;
       const infaqItem = document.getElementById('infaqNavItem');
       if (infaqItem) infaqItem.className = `nav-item nav-sub ${current === '__infaq__' ? 'active' : ''}`;
       const infaqProgItem = document.getElementById('infaqProgramNavItem');
@@ -697,7 +740,7 @@
       const el = document.getElementById('navList');
       el.innerHTML = collections.map((c) => `
         <a class="nav-item ${current === c.name ? 'active' : ''}" href="/admin/${c.name}" onclick="event.preventDefault(); goRoute('${c.name}')">
-          <span>${c.name}</span>
+          <span>${esc(collectionLabel(c.name))}</span>
           <span class="badge">${c.count}</span>
         </a>
       `).join('');
@@ -734,7 +777,19 @@
         await selectKasPage();
         return;
       }
-      if (raw === 'infaq') {
+      if (raw === 'kajian') {
+        await selectKajianPage();
+        return;
+      }
+      if (raw === 'kegiatan') {
+        await selectKegiatanPage();
+        return;
+      }
+      if (raw === 'pengaturan' || raw === 'settings') {
+        await selectSettingsPage();
+        return;
+      }
+      if (raw === 'infaq' || raw === 'categories') {
         await selectInfaqPage('infaq');
         return;
       }
@@ -1424,6 +1479,715 @@
           await api(`/admin/api/collections/cashEntries/${encodeURIComponent(id)}`, { method: 'DELETE' });
           await loadCollections();
           await selectKasPage();
+        },
+      });
+    }
+
+    const KAJIAN_CATEGORIES = ['Tahsin', 'Tafsir', 'Fiqih', 'Keluarga', 'Anak & Remaja', 'Akidah', 'Umum'];
+    let kajianState = [];
+    let kajianFormCtx = null;
+    let kajianPosterUrl = null;
+
+    async function selectKajianPage() {
+      current = '__kajian__';
+      currentData = null;
+      renderNav();
+      document.getElementById('colTitle').textContent = 'Jadwal Kajian';
+      document.getElementById('searchBox').style.display = 'none';
+      document.getElementById('addBtn').style.display = 'none';
+      document.getElementById('editObjBtn').style.display = 'none';
+
+      const area = document.getElementById('contentArea');
+      area.innerHTML = '<div class="dash-panel">Memuat jadwal kajian...</div>';
+      const res = await api('/admin/api/collections/kajian');
+      kajianState = res.items || [];
+      renderKajianPage();
+    }
+
+    function renderKajianPage() {
+      const area = document.getElementById('contentArea');
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const upcoming = kajianState.filter((k) => k.startsAt && k.startsAt >= todayIso).length;
+      const liveCount = kajianState.filter((k) => k.live).length;
+      const sorted = [...kajianState].sort((a, b) => String(b.startsAt || '').localeCompare(String(a.startsAt || '')));
+
+      area.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi-card highlight">
+            <div class="kpi-label">Total Kajian</div>
+            <div class="kpi-value">${kajianState.length} kajian</div>
+            <div class="kpi-sub">Semua jadwal kajian terdaftar</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Kajian Mendatang</div>
+            <div class="kpi-value">${upcoming} kajian</div>
+            <div class="kpi-sub">Mulai hari ini &amp; seterusnya</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Siaran Langsung (Live)</div>
+            <div class="kpi-value">${liveCount} kajian</div>
+            <div class="kpi-sub">Ditandai live di aplikasi</div>
+          </div>
+        </div>
+
+        <div class="dash-panel">
+          <div class="dash-panel-head">
+            <h3>Daftar Kajian (${sorted.length})</h3>
+            <button class="primary" onclick="openKajianForm()">+ Tambah Kajian</button>
+          </div>
+          ${renderDataTable({
+            emptyText: 'Belum ada jadwal kajian.',
+            columns: [
+              {
+                label: 'Poster',
+                center: true,
+                render: (k) => k.posterUrl
+                  ? `<img src="${esc(k.posterUrl)}" alt="" style="width:56px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
+                  : '<span style="color:var(--muted);font-size:11px;">-</span>',
+              },
+              {
+                label: 'Judul',
+                render: (k) => `<strong>${esc(k.title || '')}</strong>${k.live ? ' <span class="pill failed">LIVE</span>' : ''}`,
+              },
+              { label: 'Pemateri', render: (k) => esc(k.speaker || '-') },
+              { label: 'Kategori', render: (k) => `<span class="pill">${esc(k.category || '-')}</span>` },
+              { label: 'Tempat', render: (k) => esc(k.place || '-') },
+              {
+                label: 'Waktu',
+                render: (k) => `<div>${esc(k.slot || '-')}</div><div style="font-size:11px;color:var(--muted);">${fmtDateTime(k.startsAt)}</div>`,
+              },
+              {
+                label: 'Aksi',
+                render: (k) => `<div class="actions">
+                  <button onclick="openKajianForm('${esc(k.id)}')">Edit</button>
+                  <button class="danger" onclick="deleteKajianItem('${esc(k.id)}','${esc(k.title || '')}')">Hapus</button>
+                </div>`,
+              },
+            ],
+            rows: sorted,
+          })}
+        </div>
+      `;
+    }
+
+    function toLocalDatetimeInput(iso) {
+      const d = iso ? new Date(iso) : new Date();
+      if (Number.isNaN(d.getTime())) return '';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function syncKajianPosterPreview() {
+      const img = document.getElementById('kajianPosterPreview');
+      const btn = document.getElementById('kajianClearPosterBtn');
+      if (!img || !btn) return;
+      if (kajianPosterUrl) {
+        img.src = kajianPosterUrl;
+        img.style.display = 'block';
+        btn.style.display = 'inline-block';
+      } else {
+        img.style.display = 'none';
+        btn.style.display = 'none';
+      }
+    }
+
+    async function uploadKajianPoster(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById('kajianPosterStatus');
+      const errEl = document.getElementById('infaqFormErr');
+      errEl.textContent = '';
+      statusEl.textContent = 'Mengunggah poster...';
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('Gagal membaca file'));
+          reader.readAsDataURL(file);
+        });
+        const res = await api('/admin/api/upload', {
+          method: 'POST',
+          body: JSON.stringify({ dataUrl, folder: 'posters' }),
+        });
+        kajianPosterUrl = res.url;
+        syncKajianPosterPreview();
+        statusEl.textContent = 'Poster berhasil diunggah.';
+      } catch (err) {
+        statusEl.textContent = '';
+        errEl.textContent = err.message;
+      } finally {
+        input.value = '';
+      }
+    }
+
+    function openKajianForm(id = null) {
+      const existing = id ? kajianState.find((k) => k.id === id) : null;
+      kajianFormCtx = { id };
+      kajianPosterUrl = existing ? (existing.posterUrl || null) : null;
+      const dtVal = toLocalDatetimeInput(existing ? existing.startsAt : null);
+      const catOpts = KAJIAN_CATEGORIES.includes(existing && existing.category)
+        ? KAJIAN_CATEGORIES
+        : (existing && existing.category ? [existing.category, ...KAJIAN_CATEGORIES] : KAJIAN_CATEGORIES);
+
+      document.getElementById('infaqModalTitle').textContent = existing ? 'Edit Kajian' : 'Tambah Kajian';
+      document.getElementById('infaqForm').innerHTML = `
+        <div class="poster-box">
+          <img id="kajianPosterPreview" src="" alt="Poster kajian" style="display:none;" />
+          <div style="flex:1;min-width:180px;">
+            <div style="font-weight:600;font-size:13px;margin-bottom:4px;">Poster Kajian</div>
+            <div class="poster-actions">
+              <input type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadKajianPoster(this)" style="font-size:12px;" />
+              <button type="button" class="danger" id="kajianClearPosterBtn" onclick="kajianPosterUrl=null;syncKajianPosterPreview();" style="display:none;">Hapus Poster</button>
+            </div>
+            <div id="kajianPosterStatus" style="font-size:12px;color:var(--muted);margin-top:4px;"></div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Judul Kajian</label>
+          <input name="title" type="text" value="${esc(existing ? existing.title || '' : '')}" required placeholder="misal: Kajian Tafsir Juz 'Amma" />
+        </div>
+        <div class="field">
+          <label>Pemateri / Ustadz(ah)</label>
+          <input name="speaker" type="text" value="${esc(existing ? existing.speaker || '' : '')}" required placeholder="misal: Ustadz Fulan" />
+        </div>
+        <div class="field">
+          <label>Kategori</label>
+          <select name="category">
+            ${catOpts.map((c) => `<option value="${esc(c)}" ${existing && existing.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Tempat</label>
+          <input name="place" type="text" value="${esc(existing ? existing.place || '' : 'Ruang utama')}" required />
+        </div>
+        <div class="field">
+          <label>Waktu / Slot</label>
+          <input name="slot" type="text" value="${esc(existing ? existing.slot || '' : "Ba'da Maghrib")}" placeholder="misal: Ba'da Subuh / Ba'da Maghrib" required />
+        </div>
+        <div class="field">
+          <label>Tanggal &amp; Jam Mulai</label>
+          <input name="startsAt" type="datetime-local" value="${esc(dtVal)}" required />
+        </div>
+        <div class="field">
+          <label>Ringkasan Kajian</label>
+          <textarea name="summary" rows="3" style="width:100%;padding:8px 12px;border:1px solid var(--input);border-radius:var(--radius);font-family:inherit;font-size:13.5px;">${esc(existing ? existing.summary || '' : '')}</textarea>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+          <input name="live" type="checkbox" ${existing && existing.live ? 'checked' : ''} />
+          <span>Tandai siaran langsung (Live)</span>
+        </label>
+        <div id="infaqFormErr" class="err"></div>
+        <div class="modal-footer">
+          <button type="button" onclick="closeInfaqModal()">Batal</button>
+          <button type="submit" class="primary">Simpan</button>
+        </div>
+      `;
+      syncKajianPosterPreview();
+      document.getElementById('infaqForm').onsubmit = submitKajianForm;
+      document.getElementById('infaqModalBackdrop').classList.add('open');
+    }
+
+    async function submitKajianForm(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('infaqFormErr');
+      errEl.textContent = '';
+      const fd = new FormData(e.target);
+      try {
+        const startsAtRaw = String(fd.get('startsAt') || '');
+        const dt = new Date(startsAtRaw);
+        if (Number.isNaN(dt.getTime())) throw new Error('Tanggal & jam mulai tidak valid');
+        const payload = {
+          title: String(fd.get('title') || '').trim(),
+          speaker: String(fd.get('speaker') || '').trim(),
+          category: String(fd.get('category') || 'Umum'),
+          place: String(fd.get('place') || '').trim(),
+          slot: String(fd.get('slot') || '').trim(),
+          startsAt: dt.toISOString(),
+          summary: String(fd.get('summary') || '').trim(),
+          live: fd.get('live') === 'on',
+          posterUrl: kajianPosterUrl || null,
+        };
+        if (kajianFormCtx.id) {
+          await api(`/admin/api/collections/kajian/${encodeURIComponent(kajianFormCtx.id)}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload),
+          });
+        } else {
+          await api('/admin/api/collections/kajian', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+        }
+        closeInfaqModal();
+        await loadCollections();
+        await selectKajianPage();
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    }
+
+    function deleteKajianItem(id, title) {
+      openConfirmModal({
+        title: 'Hapus Kajian',
+        message: `Yakin ingin menghapus kajian "${title}"?`,
+        onConfirm: async () => {
+          await api(`/admin/api/collections/kajian/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          await loadCollections();
+          await selectKajianPage();
+        },
+      });
+    }
+
+    let kegiatanState = [];
+    let kegiatanFormCtx = null;
+
+    async function selectKegiatanPage() {
+      current = '__kegiatan__';
+      currentData = null;
+      renderNav();
+      document.getElementById('colTitle').textContent = 'Kegiatan & Pengumuman';
+      document.getElementById('searchBox').style.display = 'none';
+      document.getElementById('addBtn').style.display = 'none';
+      document.getElementById('editObjBtn').style.display = 'none';
+
+      const area = document.getElementById('contentArea');
+      area.innerHTML = '<div class="dash-panel">Memuat data kegiatan...</div>';
+      const res = await api('/admin/api/collections/kegiatan');
+      kegiatanState = res.items || [];
+      renderKegiatanPage();
+    }
+
+    function renderKegiatanPage() {
+      const area = document.getElementById('contentArea');
+      const pengumuman = kegiatanState.filter((k) => k.type === 'pengumuman').length;
+      const agenda = kegiatanState.filter((k) => k.type === 'dkm' || k.type === 'rt').length;
+      const pinned = kegiatanState.filter((k) => k.pinned).length;
+      const sorted = [...kegiatanState].sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+
+      area.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi-card highlight">
+            <div class="kpi-label">Total Kegiatan &amp; Pengumuman</div>
+            <div class="kpi-value">${kegiatanState.length} item</div>
+            <div class="kpi-sub">${pinned} disematkan (pinned)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Pengumuman DKM</div>
+            <div class="kpi-value">${pengumuman} item</div>
+            <div class="kpi-sub">Tipe pengumuman</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Agenda DKM &amp; Warga (RT)</div>
+            <div class="kpi-value">${agenda} item</div>
+            <div class="kpi-sub">Kegiatan terjadwal</div>
+          </div>
+        </div>
+
+        <div class="dash-panel">
+          <div class="dash-panel-head">
+            <h3>Daftar Kegiatan &amp; Pengumuman (${sorted.length})</h3>
+            <button class="primary" onclick="openKegiatanForm()">+ Tambah Kegiatan</button>
+          </div>
+          ${renderDataTable({
+            emptyText: 'Belum ada kegiatan atau pengumuman.',
+            columns: [
+              {
+                label: 'Tipe',
+                center: true,
+                render: (k) => `<span class="pill ${k.type === 'pengumuman' ? 'pending' : 'progress'}">${esc(k.type || '-')}</span>`,
+              },
+              {
+                label: 'Judul',
+                render: (k) => `<strong>${esc(k.title || '')}</strong>${k.pinned ? ' <span class="pill">Pinned</span>' : ''}`,
+              },
+              { label: 'Keterangan', render: (k) => esc(k.body || '-') },
+              { label: 'Tempat', render: (k) => esc(k.place || '-') },
+              { label: 'Tanggal & Jam', render: (k) => fmtDateTime(k.at) },
+              {
+                label: 'Aksi',
+                render: (k) => `<div class="actions">
+                  <button onclick="openKegiatanForm('${esc(k.id)}')">Edit</button>
+                  <button class="danger" onclick="deleteKegiatanItem('${esc(k.id)}','${esc(k.title || '')}')">Hapus</button>
+                </div>`,
+              },
+            ],
+            rows: sorted,
+          })}
+        </div>
+      `;
+    }
+
+    function openKegiatanForm(id = null) {
+      const existing = id ? kegiatanState.find((k) => k.id === id) : null;
+      kegiatanFormCtx = { id };
+      const dtVal = toLocalDatetimeInput(existing ? existing.at : null);
+
+      document.getElementById('infaqModalTitle').textContent = existing ? 'Edit Kegiatan' : 'Tambah Kegiatan';
+      document.getElementById('infaqForm').innerHTML = `
+        <div class="field">
+          <label>Tipe</label>
+          <select name="type">
+            <option value="pengumuman" ${existing && existing.type === 'pengumuman' ? 'selected' : ''}>pengumuman (Pengumuman DKM)</option>
+            <option value="dkm" ${!existing || existing.type === 'dkm' ? 'selected' : ''}>dkm (Agenda DKM)</option>
+            <option value="rt" ${existing && existing.type === 'rt' ? 'selected' : ''}>rt (Kegiatan Warga / RT)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Judul</label>
+          <input name="title" type="text" value="${esc(existing ? existing.title || '' : '')}" required placeholder="misal: Kerja bakti cluster" />
+        </div>
+        <div class="field">
+          <label>Isi / Keterangan (opsional)</label>
+          <textarea name="body" rows="3" style="width:100%;padding:8px 12px;border:1px solid var(--input);border-radius:var(--radius);font-family:inherit;font-size:13.5px;" placeholder="Detail kegiatan atau pengumuman...">${esc(existing ? existing.body || '' : '')}</textarea>
+        </div>
+        <div class="field">
+          <label>Tempat (opsional)</label>
+          <input name="place" type="text" value="${esc(existing ? existing.place || '' : '')}" placeholder="misal: Halaman masjid" />
+        </div>
+        <div class="field">
+          <label>Tanggal &amp; Jam</label>
+          <input name="at" type="datetime-local" value="${esc(dtVal)}" required />
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+          <input name="pinned" type="checkbox" ${existing && existing.pinned ? 'checked' : ''} />
+          <span>Sematkan di atas (Pinned)</span>
+        </label>
+        <div id="infaqFormErr" class="err"></div>
+        <div class="modal-footer">
+          <button type="button" onclick="closeInfaqModal()">Batal</button>
+          <button type="submit" class="primary">Simpan</button>
+        </div>
+      `;
+      document.getElementById('infaqForm').onsubmit = submitKegiatanForm;
+      document.getElementById('infaqModalBackdrop').classList.add('open');
+    }
+
+    async function submitKegiatanForm(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('infaqFormErr');
+      errEl.textContent = '';
+      const fd = new FormData(e.target);
+      try {
+        const dt = new Date(String(fd.get('at') || ''));
+        if (Number.isNaN(dt.getTime())) throw new Error('Tanggal & jam tidak valid');
+        const payload = {
+          type: String(fd.get('type') || 'dkm'),
+          title: String(fd.get('title') || '').trim(),
+          body: String(fd.get('body') || '').trim(),
+          place: String(fd.get('place') || '').trim(),
+          at: dt.toISOString(),
+          pinned: fd.get('pinned') === 'on',
+        };
+        if (kegiatanFormCtx.id) {
+          await api(`/admin/api/collections/kegiatan/${encodeURIComponent(kegiatanFormCtx.id)}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload),
+          });
+        } else {
+          await api('/admin/api/collections/kegiatan', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+        }
+        closeInfaqModal();
+        await loadCollections();
+        await selectKegiatanPage();
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    }
+
+    function deleteKegiatanItem(id, title) {
+      openConfirmModal({
+        title: 'Hapus Kegiatan',
+        message: `Yakin ingin menghapus kegiatan "${title}"?`,
+        onConfirm: async () => {
+          await api(`/admin/api/collections/kegiatan/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          await loadCollections();
+          await selectKegiatanPage();
+        },
+      });
+    }
+
+    const SHOW_CCTV = false;
+    let settingsState = { settings: {}, faq: [], cameras: [] };
+    let settingsModalCtx = null;
+
+    async function selectSettingsPage() {
+      current = '__pengaturan__';
+      currentData = null;
+      renderNav();
+      document.getElementById('colTitle').textContent = 'Pengaturan Masjid & Sistem';
+      document.getElementById('searchBox').style.display = 'none';
+      document.getElementById('addBtn').style.display = 'none';
+      document.getElementById('editObjBtn').style.display = 'none';
+
+      const area = document.getElementById('contentArea');
+      area.innerHTML = '<div class="dash-panel">Memuat pengaturan...</div>';
+      const [sRes, faqRes, camRes] = await Promise.all([
+        api('/admin/api/collections/settings'),
+        api('/admin/api/collections/faq'),
+        api('/admin/api/collections/cameras'),
+      ]);
+      settingsState = {
+        settings: sRes.item || {},
+        faq: faqRes.items || [],
+        cameras: camRes.items || [],
+      };
+      renderSettingsPage();
+    }
+
+    function renderSettingsPage() {
+      const area = document.getElementById('contentArea');
+      const s = settingsState.settings || {};
+      const m = s.mosque || {};
+
+      area.innerHTML = `
+        <div class="${SHOW_CCTV ? 'dash-grid' : ''}" style="margin-bottom:16px;">
+          <form class="dash-panel" onsubmit="saveSettingsForm(event)">
+            <div class="dash-panel-head">
+              <h3>Profil Masjid</h3>
+              <button type="submit" class="primary">Simpan Pengaturan</button>
+            </div>
+            <div class="field">
+              <label>Nama Masjid</label>
+              <input name="mosque_name" type="text" value="${esc(m.name || '')}" required />
+            </div>
+            <div class="field">
+              <label>Area / Cluster</label>
+              <input name="mosque_area" type="text" value="${esc(m.area || '')}" required />
+            </div>
+            <div class="field">
+              <label>Nomor WhatsApp DKM (62...)</label>
+              <input name="mosque_whatsapp" type="text" value="${esc(m.whatsapp || '')}" required />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="field">
+                <label>Latitude</label>
+                <input name="mosque_lat" type="number" step="any" value="${esc(m.lat ?? '')}" required />
+              </div>
+              <div class="field">
+                <label>Longitude</label>
+                <input name="mosque_lng" type="number" step="any" value="${esc(m.lng ?? '')}" required />
+              </div>
+            </div>
+            <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;" />
+            <h3 style="margin:0 0 12px;font-size:15px;">Zakat, Fidyah &amp; Kas Awal</h3>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="field">
+                <label>Zakat Fitrah / Orang (Rp)</label>
+                <input name="fitrahPerPerson" type="text" inputmode="numeric" value="${esc(fmtThousand(s.fitrahPerPerson ?? 45000))}" oninput="formatThousandInput(this)" required />
+              </div>
+              <div class="field">
+                <label>Beras Fitrah (Kg)</label>
+                <input name="fitrahRiceKg" type="number" step="0.1" value="${esc(s.fitrahRiceKg ?? 2.5)}" required />
+              </div>
+              <div class="field">
+                <label>Fidyah / Hari (Rp)</label>
+                <input name="fidyahPerDay" type="text" inputmode="numeric" value="${esc(fmtThousand(s.fidyahPerDay ?? 45000))}" oninput="formatThousandInput(this)" required />
+              </div>
+              <div class="field">
+                <label>Harga Emas / Gram (Rp)</label>
+                <input name="goldPricePerGram" type="text" inputmode="numeric" value="${esc(fmtThousand(s.goldPricePerGram ?? 1300000))}" oninput="formatThousandInput(this)" required />
+              </div>
+              <div class="field">
+                <label>Nisab Emas (Gram)</label>
+                <input name="nisabGoldGrams" type="number" value="${esc(s.nisabGoldGrams ?? 85)}" required />
+              </div>
+              <div class="field">
+                <label>Saldo Awal Kas (Rp)</label>
+                <input name="cashOpeningBalance" type="text" inputmode="numeric" value="${esc(fmtThousand(s.cashOpeningBalance ?? 0))}" oninput="formatThousandInput(this)" required />
+              </div>
+            </div>
+            <div id="settingsSaveMsg" style="font-size:13px;margin-top:6px;"></div>
+          </form>
+
+          ${SHOW_CCTV ? `<div class="dash-panel">
+            <div class="dash-panel-head">
+              <h3>Kamera CCTV (${settingsState.cameras.length})</h3>
+              <button class="primary" onclick="openCameraForm()">+ Tambah Kamera</button>
+            </div>
+            ${renderDataTable({
+              emptyText: 'Belum ada kamera CCTV.',
+              defaultPageSize: 5,
+              columns: [
+                { label: 'Nama', render: (c) => `<strong>${esc(c.name || '')}</strong>` },
+                { label: 'Status', center: true, render: (c) => `<span class="pill ${c.status === 'live' ? 'paid' : ''}">${esc(c.status || 'live')}</span>` },
+                { label: 'Stream URL', render: (c) => esc(c.streamUrl || '-') },
+                {
+                  label: 'Aksi',
+                  render: (c) => `<div class="actions">
+                    <button onclick="openCameraForm('${esc(c.id)}')">Edit</button>
+                    <button class="danger" onclick="deleteSettingsSubItem('cameras','${esc(c.id)}','${esc(c.name || '')}')">Hapus</button>
+                  </div>`,
+                },
+              ],
+              rows: settingsState.cameras,
+            })}
+          </div>` : ''}
+        </div>
+
+        <div class="dash-panel">
+          <div class="dash-panel-head">
+            <h3>FAQ Pusat Bantuan (${settingsState.faq.length})</h3>
+            <button class="primary" onclick="openFaqForm()">+ Tambah FAQ</button>
+          </div>
+          ${renderDataTable({
+            emptyText: 'Belum ada FAQ.',
+            columns: [
+              { label: 'Pertanyaan', render: (f) => `<strong>${esc(f.q || '')}</strong>` },
+              { label: 'Jawaban', render: (f) => esc(f.a || '') },
+              {
+                label: 'Aksi',
+                render: (f) => {
+                  const rowId = f.id ? String(f.id) : '_idx_' + f._idx;
+                  return `<div class="actions">
+                    <button onclick="openFaqForm('${esc(rowId)}')">Edit</button>
+                    <button class="danger" onclick="deleteSettingsSubItem('faq','${esc(rowId)}','FAQ ini')">Hapus</button>
+                  </div>`;
+                },
+              },
+            ],
+            rows: settingsState.faq,
+          })}
+        </div>
+      `;
+    }
+
+    async function saveSettingsForm(e) {
+      e.preventDefault();
+      const msgEl = document.getElementById('settingsSaveMsg');
+      msgEl.style.color = 'var(--muted)';
+      msgEl.textContent = 'Menyimpan pengaturan...';
+      const fd = new FormData(e.target);
+      try {
+        const payload = {
+          fitrahPerPerson: parseThousand(fd.get('fitrahPerPerson')),
+          fitrahRiceKg: Number(fd.get('fitrahRiceKg') || 2.5),
+          fidyahPerDay: parseThousand(fd.get('fidyahPerDay')),
+          goldPricePerGram: parseThousand(fd.get('goldPricePerGram')),
+          nisabGoldGrams: Number(fd.get('nisabGoldGrams') || 85),
+          cashOpeningBalance: parseThousand(fd.get('cashOpeningBalance')),
+          mosque: {
+            name: String(fd.get('mosque_name') || '').trim(),
+            area: String(fd.get('mosque_area') || '').trim(),
+            whatsapp: String(fd.get('mosque_whatsapp') || '').trim(),
+            lat: Number(fd.get('mosque_lat')),
+            lng: Number(fd.get('mosque_lng')),
+          },
+        };
+        const res = await api('/admin/api/collections/settings/_singleton', {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        settingsState.settings = res.item || payload;
+        msgEl.style.color = 'var(--accent)';
+        msgEl.textContent = 'Pengaturan berhasil disimpan.';
+      } catch (err) {
+        msgEl.style.color = 'var(--danger)';
+        msgEl.textContent = err.message;
+      }
+    }
+
+    function openCameraForm(id = null) {
+      const existing = id ? settingsState.cameras.find((c) => c.id === id) : null;
+      settingsModalCtx = { kind: 'camera', id };
+      document.getElementById('infaqModalTitle').textContent = existing ? 'Edit Kamera CCTV' : 'Tambah Kamera CCTV';
+      document.getElementById('infaqForm').innerHTML = `
+        <div class="field">
+          <label>Nama Lokasi Kamera</label>
+          <input name="name" type="text" value="${esc(existing ? existing.name || '' : '')}" required placeholder="misal: Halaman depan" />
+        </div>
+        <div class="field">
+          <label>Status</label>
+          <select name="status">
+            <option value="live" ${!existing || existing.status === 'live' ? 'selected' : ''}>live</option>
+            <option value="offline" ${existing && existing.status === 'offline' ? 'selected' : ''}>offline</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Stream URL (opsional)</label>
+          <input name="streamUrl" type="text" value="${esc(existing ? existing.streamUrl || '' : '')}" placeholder="https://..." />
+        </div>
+        <div id="infaqFormErr" class="err"></div>
+        <div class="modal-footer">
+          <button type="button" onclick="closeInfaqModal()">Batal</button>
+          <button type="submit" class="primary">Simpan</button>
+        </div>
+      `;
+      document.getElementById('infaqForm').onsubmit = submitSettingsSubForm;
+      document.getElementById('infaqModalBackdrop').classList.add('open');
+    }
+
+    function openFaqForm(rowId = null) {
+      const existing = rowId
+        ? settingsState.faq.find((f) => (f.id ? String(f.id) : '_idx_' + f._idx) === rowId)
+        : null;
+      settingsModalCtx = { kind: 'faq', id: rowId };
+      document.getElementById('infaqModalTitle').textContent = existing ? 'Edit FAQ' : 'Tambah FAQ';
+      document.getElementById('infaqForm').innerHTML = `
+        <div class="field">
+          <label>Pertanyaan</label>
+          <input name="q" type="text" value="${esc(existing ? existing.q || '' : '')}" required placeholder="misal: Bagaimana cara berinfaq?" />
+        </div>
+        <div class="field">
+          <label>Jawaban</label>
+          <textarea name="a" rows="4" required style="width:100%;padding:8px 12px;border:1px solid var(--input);border-radius:var(--radius);font-family:inherit;font-size:13.5px;">${esc(existing ? existing.a || '' : '')}</textarea>
+        </div>
+        <div id="infaqFormErr" class="err"></div>
+        <div class="modal-footer">
+          <button type="button" onclick="closeInfaqModal()">Batal</button>
+          <button type="submit" class="primary">Simpan</button>
+        </div>
+      `;
+      document.getElementById('infaqForm').onsubmit = submitSettingsSubForm;
+      document.getElementById('infaqModalBackdrop').classList.add('open');
+    }
+
+    async function submitSettingsSubForm(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('infaqFormErr');
+      errEl.textContent = '';
+      const fd = new FormData(e.target);
+      try {
+        if (settingsModalCtx.kind === 'camera') {
+          const payload = {
+            name: String(fd.get('name') || '').trim(),
+            status: String(fd.get('status') || 'live'),
+            streamUrl: String(fd.get('streamUrl') || '').trim() || null,
+          };
+          if (settingsModalCtx.id) {
+            await api(`/admin/api/collections/cameras/${encodeURIComponent(settingsModalCtx.id)}`, { method: 'PUT', body: JSON.stringify(payload) });
+          } else {
+            await api('/admin/api/collections/cameras', { method: 'POST', body: JSON.stringify(payload) });
+          }
+        } else {
+          const payload = {
+            q: String(fd.get('q') || '').trim(),
+            a: String(fd.get('a') || '').trim(),
+          };
+          if (settingsModalCtx.id) {
+            await api(`/admin/api/collections/faq/${encodeURIComponent(settingsModalCtx.id)}`, { method: 'PUT', body: JSON.stringify(payload) });
+          } else {
+            await api('/admin/api/collections/faq', { method: 'POST', body: JSON.stringify(payload) });
+          }
+        }
+        closeInfaqModal();
+        await loadCollections();
+        await selectSettingsPage();
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    }
+
+    function deleteSettingsSubItem(col, id, label) {
+      openConfirmModal({
+        title: 'Konfirmasi Hapus',
+        message: `Yakin ingin menghapus "${label}"?`,
+        onConfirm: async () => {
+          await api(`/admin/api/collections/${encodeURIComponent(col)}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          await loadCollections();
+          await selectSettingsPage();
         },
       });
     }
@@ -2230,7 +2994,7 @@
     async function selectCollection(name) {
       current = name;
       renderNav();
-      document.getElementById('colTitle').textContent = name;
+      document.getElementById('colTitle').textContent = collectionLabel(name);
       document.getElementById('searchBox').style.display = 'inline-block';
       document.getElementById('searchBox').value = '';
       currentData = await api('/admin/api/collections/' + encodeURIComponent(name));

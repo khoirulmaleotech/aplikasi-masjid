@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'core/stores.dart';
+import 'core/local_reminders.dart';
 import 'screens/auth.dart';
 import 'screens/home.dart';
 import 'screens/infaq.dart';
@@ -70,6 +71,7 @@ class _MasjidAppState extends State<MasjidApp> {
         GoRoute(path: '/merchant/produk', builder: (_, s) => AddProductScreen(existing: (s.extra as Map?)?.cast<String, dynamic>())),
       ],
     );
+    context.read<LocalReminders>().onOpenRoute(_router.go);
   }
 
   @override

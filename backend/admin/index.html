@@ -4,11 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Masjid Saifillah — Admin</title>
+  <link rel="icon" type="image/png" href="/admin/logo.png" />
   <style>
     :root {
       --bg: #f6efe4;
       --card: #ffffff;
+      --muted-bg: #f1e7d8;
       --border: #dcccb7;
+      --input: #dcccb7;
       --text: #2e1f14;
       --muted: #6b5444;
       --primary: #0a4a69;
@@ -17,132 +20,224 @@
       --sand: #e9d9c4;
       --brown: #7b4a2b;
       --danger: #b3261e;
+      --ring: rgba(15, 106, 150, 0.24);
+      --radius: 0.5rem;
+      --shadow-sm: 0 1px 2px 0 rgba(46, 31, 20, 0.06);
+      --shadow-md: 0 10px 25px -5px rgba(46, 31, 20, 0.14), 0 4px 10px -6px rgba(46, 31, 20, 0.08);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
     header {
       background: var(--primary);
       color: #fff;
-      padding: 12px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 10px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
     }
-    header h1 { margin: 0; font-size: 16px; font-weight: 600; }
-    header .user-bar { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #fff;
+      padding: 2px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    header .user-bar { display: flex; align-items: center; gap: 10px; font-size: 13px; color: rgba(255, 255, 255, 0.9); }
+    header .user-bar button { background: rgba(255, 255, 255, 0.14); color: #fff; border-color: rgba(255, 255, 255, 0.25); }
+    header .user-bar button:hover { background: rgba(255, 255, 255, 0.24); }
+    .menu-toggle {
+      display: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 6px 10px;
+      font-size: 16px;
+      line-height: 1;
+    }
     button {
       cursor: pointer;
       border: 1px solid var(--border);
-      background: #fff;
+      background: var(--card);
       color: var(--text);
-      padding: 6px 12px;
-      border-radius: 6px;
+      padding: 7px 13px;
+      border-radius: var(--radius);
       font-size: 13px;
+      font-weight: 500;
+      line-height: 1.25;
+      box-shadow: var(--shadow-sm);
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
-    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-    button.primary:hover { background: var(--primary); }
-    button.danger { background: #fff; color: var(--danger); border-color: #f3c5c0; }
-    button.danger:hover { background: #fef3f2; }
+    button:hover { background: var(--muted-bg); }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--ring);
+    }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.primary:hover { background: var(--primary-hover); }
+    button.danger { background: var(--card); color: var(--danger); border-color: #fecaca; }
+    button.danger:hover { background: #fef2f2; border-color: #fca5a5; }
     .login-wrap {
-      max-width: 380px;
-      margin: 72px auto;
+      max-width: 390px;
+      margin: 80px auto;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 24px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      border-radius: 0.75rem;
+      padding: 28px;
+      box-shadow: var(--shadow-md);
     }
-    .login-wrap h2 { margin: 0 0 6px; font-size: 18px; }
-    .login-wrap p { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
-    .field { margin-bottom: 12px; }
-    .field label { display: block; margin-bottom: 4px; font-weight: 500; font-size: 13px; }
-    .field input {
+    .login-wrap h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+    .login-wrap p { margin: 0 0 20px; color: var(--muted); font-size: 13px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 13px; color: var(--text); }
+    .field input, .field select {
       width: 100%;
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-size: 14px;
+      padding: 8px 12px;
+      border: 1px solid var(--input);
+      border-radius: var(--radius);
+      font-size: 13.5px;
+      background: var(--card);
+      color: var(--text);
     }
     .err { color: var(--danger); font-size: 13px; margin-top: 8px; }
-    .layout { display: grid; grid-template-columns: 230px 1fr; min-height: calc(100vh - 49px); }
+    .layout { display: grid; grid-template-columns: 248px 1fr; min-height: calc(100vh - 53px); }
     aside {
       background: var(--card);
       border-right: 1px solid var(--border);
-      padding: 12px;
+      padding: 14px 12px;
     }
     aside .section-title {
       font-size: 11px;
+      font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: .05em;
+      letter-spacing: 0.06em;
       color: var(--muted);
-      margin: 8px 8px 6px;
+      margin: 14px 10px 6px;
     }
+    aside .section-title:first-child { margin-top: 4px; }
     .nav-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 8px 10px;
-      border-radius: 6px;
+      padding: 7px 10px;
+      border-radius: var(--radius);
       cursor: pointer;
       margin-bottom: 2px;
+      text-decoration: none;
+      color: #3f3f46;
+      font-size: 13.5px;
+      font-weight: 500;
+      transition: background 0.12s ease, color 0.12s ease;
     }
-    .nav-item:hover { background: var(--sand); }
+    .nav-item:hover { background: var(--sand); color: var(--text); }
     .nav-item.active { background: var(--primary); color: #fff; font-weight: 600; }
+    .nav-sub {
+      padding-left: 24px;
+      font-size: 13px;
+    }
     .badge {
       font-size: 11px;
+      font-weight: 500;
       padding: 1px 7px;
       border-radius: 999px;
-      background: rgba(0, 0, 0, 0.08);
+      background: var(--muted-bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
     }
-    .nav-item.active .badge { background: rgba(255, 255, 255, 0.22); }
-    main { padding: 20px; overflow-x: auto; }
+    .nav-item.active .badge { background: rgba(255, 255, 255, 0.22); color: #fff; border-color: transparent; }
+    main { padding: 24px 28px; overflow-x: auto; max-width: 1400px; }
     .toolbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      margin-bottom: 14px;
+      margin-bottom: 18px;
       flex-wrap: wrap;
     }
-    .toolbar h2 { margin: 0; font-size: 18px; }
+    .toolbar h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
     .toolbar-right { display: flex; gap: 8px; align-items: center; }
     .search {
-      padding: 7px 10px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      min-width: 220px;
+      padding: 7px 12px;
+      border: 1px solid var(--input);
+      border-radius: var(--radius);
+      min-width: 240px;
       font-size: 13px;
+      background: var(--card);
     }
     .table-wrap {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: var(--radius);
       overflow-x: auto;
+      box-shadow: var(--shadow-sm);
     }
     table { width: 100%; border-collapse: collapse; }
     th, td {
       text-align: left;
-      padding: 9px 12px;
-      border-bottom: 1px solid var(--border);
-      vertical-align: top;
-      max-width: 260px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      vertical-align: middle;
+      white-space: normal;
+      word-break: break-word;
+      font-size: 13px;
     }
-    th { background: var(--bg); font-size: 12px; color: var(--muted); font-weight: 600; }
-    tr:hover td { background: #fbf8f3; }
+    th { background: var(--muted-bg); font-size: 12px; color: var(--text); font-weight: 600; }
+    th.col-no, td.col-no { width: 52px; text-align: center; color: var(--muted); }
+    td.col-center, th.col-center { text-align: center; }
+    tr:hover td { background: #fbf7f0; }
+    .nav-group-label {
+      padding: 7px 10px 4px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--primary);
+    }
+    .icon-status {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+    .icon-status.visible { color: var(--accent); background: #eef7fb; border-color: #cde6f2; }
+    .icon-status.hidden { color: var(--muted); background: var(--muted-bg); }
     .actions { display: flex; gap: 6px; }
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.45);
+      background: rgba(9, 9, 11, 0.55);
+      backdrop-filter: blur(2px);
       display: none;
       align-items: center;
       justify-content: center;
@@ -152,38 +247,42 @@
     .modal-backdrop.open { display: flex; }
     .modal {
       background: var(--card);
-      border-radius: 10px;
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
       width: 100%;
       max-width: 640px;
-      padding: 18px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 22px;
+      box-shadow: var(--shadow-md);
     }
-    .modal h3 { margin: 0 0 10px; font-size: 16px; }
+    .modal h3 { margin: 0 0 14px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
     .modal textarea {
       width: 100%;
       min-height: 240px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 12.5px;
-      padding: 10px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
+      padding: 10px 12px;
+      border: 1px solid var(--input);
+      border-radius: var(--radius);
+      background: var(--bg);
     }
     .poster-box {
       display: flex;
       align-items: center;
       gap: 12px;
-      padding: 10px;
-      margin-bottom: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: var(--radius);
       flex-wrap: wrap;
     }
     .poster-box img {
       width: 64px;
       height: 64px;
       object-fit: cover;
-      border-radius: 6px;
+      border-radius: var(--radius);
       border: 1px solid var(--border);
       background: #fff;
     }
@@ -192,31 +291,133 @@
       display: flex;
       justify-content: flex-end;
       gap: 8px;
-      margin-top: 12px;
+      margin-top: 16px;
     }
     pre.obj-view {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px;
+      border-radius: var(--radius);
+      padding: 16px;
       overflow-x: auto;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 13px;
+      box-shadow: var(--shadow-sm);
     }
-    @media (max-width: 768px) {
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 18px;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .kpi-card:hover { border-color: #a1a1aa; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06); }
+    .kpi-card.highlight {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .kpi-label { font-size: 12.5px; font-weight: 500; color: var(--muted); margin-bottom: 6px; }
+    .kpi-card.highlight .kpi-label { color: rgba(255,255,255,0.82); }
+    .kpi-value { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .kpi-card.highlight .kpi-sub { color: rgba(255,255,255,0.85); }
+    .dash-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+    .dash-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .dash-panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .dash-panel-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: -0.01em; }
+    .prog-track {
+      height: 8px;
+      background: var(--muted-bg);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+    .prog-fill { height: 100%; background: var(--primary); border-radius: 999px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--muted-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+    .pill.paid { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .pill.pending { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+    .pill.progress { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .pill.failed { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(46, 31, 20, 0.45);
+      z-index: 25;
+    }
+    .sidebar-backdrop.open { display: block; }
+    @media (max-width: 860px) {
+      .menu-toggle { display: inline-flex; align-items: center; justify-content: center; }
+      header { padding: 10px 14px; }
+      #userLabel { display: none; }
       .layout { grid-template-columns: 1fr; }
-      aside { border-right: 0; border-bottom: 1px solid var(--border); }
+      aside {
+        position: fixed;
+        top: 55px;
+        left: 0;
+        bottom: 0;
+        width: 260px;
+        z-index: 28;
+        overflow-y: auto;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: var(--shadow-md);
+      }
+      aside.open { transform: translateX(0); }
+      main { padding: 16px 14px; }
+      .toolbar-right { width: 100%; }
+      .search { width: 100%; min-width: 0; }
+      .dash-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
   <header>
-    <h1>Masjid Saifillah — Administrasi</h1>
+    <div class="brand-wrap">
+      <button type="button" id="menuToggleBtn" class="menu-toggle" onclick="toggleSidebar()" style="display:none;" aria-label="Buka menu">☰</button>
+      <img src="/admin/logo.png" alt="Masjid Saifillah" class="brand-logo" />
+      <h1>Masjid Saifillah — Administrasi</h1>
+    </div>
     <div class="user-bar" id="userBar" style="display:none;">
       <span id="userLabel"></span>
       <button onclick="logout()">Keluar</button>
     </div>
   </header>
+  <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="closeSidebar()"></div>
 
   <div id="loginView" class="login-wrap" style="display:none;">
     <h2>Masuk Admin DKM</h2>
@@ -237,6 +438,30 @@
 
   <div id="appView" class="layout" style="display:none;">
     <aside>
+      <div class="section-title">Ringkasan</div>
+      <a id="dashNavItem" class="nav-item active" href="/admin/dashboard" onclick="event.preventDefault(); goRoute('dashboard')">
+        <span>Dashboard</span>
+      </a>
+      <div class="nav-group-label">Infaq &amp; Keperluan</div>
+      <a id="infaqNavItem" class="nav-item nav-sub" href="/admin/infaq" onclick="event.preventDefault(); goRoute('infaq')">
+        <span>↳ Infaq</span>
+      </a>
+      <a id="infaqProgramNavItem" class="nav-item nav-sub" href="/admin/infaq/program" onclick="event.preventDefault(); goRoute('infaq/program')">
+        <span>↳ Program</span>
+      </a>
+      <a id="infaqTransaksiNavItem" class="nav-item nav-sub" href="/admin/infaq/transaksi" onclick="event.preventDefault(); goRoute('infaq/transaksi')">
+        <span>↳ Transaksi</span>
+      </a>
+      <div class="nav-group-label">Toko Jamaah</div>
+      <a id="tokoNavItem" class="nav-item nav-sub" href="/admin/toko" onclick="event.preventDefault(); goRoute('toko')">
+        <span>↳ Toko</span>
+      </a>
+      <a id="tokoProdukNavItem" class="nav-item nav-sub" href="/admin/toko/produk" onclick="event.preventDefault(); goRoute('toko/produk')">
+        <span>↳ Produk</span>
+      </a>
+      <a id="tokoTransaksiNavItem" class="nav-item nav-sub" href="/admin/toko/transaksi" onclick="event.preventDefault(); goRoute('toko/transaksi')">
+        <span>↳ Transaksi Produk</span>
+      </a>
       <div class="section-title">Model / Koleksi</div>
       <div id="navList"></div>
     </aside>
@@ -253,7 +478,7 @@
     </main>
   </div>
 
-  <div id="modalBackdrop" class="modal-backdrop">
+  <div id="modalBackdrop" class="modal-backdrop" onclick="if (event.target === this) closeModal()">
     <div class="modal">
       <h3 id="modalTitle">Edit Data</h3>
       <div id="posterBox" class="poster-box" style="display:none;">
@@ -273,6 +498,13 @@
         <button onclick="closeModal()">Batal</button>
         <button class="primary" onclick="saveModal()">Simpan</button>
       </div>
+    </div>
+  </div>
+
+  <div id="infaqModalBackdrop" class="modal-backdrop" onclick="if (event.target === this) closeInfaqModal()">
+    <div class="modal" style="max-width:520px;">
+      <h3 id="infaqModalTitle">Form Infaq</h3>
+      <form id="infaqForm" onsubmit="submitInfaqForm(event)"></form>
     </div>
   </div>
 
@@ -304,6 +536,7 @@
         if (!me.user || me.user.role !== 'admin') throw new Error('Bukan akun admin DKM');
         document.getElementById('userLabel').textContent = `${me.user.name} (${me.user.phone})`;
         document.getElementById('userBar').style.display = 'flex';
+        document.getElementById('menuToggleBtn').style.display = '';
         document.getElementById('loginView').style.display = 'none';
         document.getElementById('appView').style.display = 'grid';
         await loadCollections();
@@ -314,10 +547,27 @@
     }
 
     function showLogin(msg = '') {
+      closeSidebar();
       document.getElementById('userBar').style.display = 'none';
+      document.getElementById('menuToggleBtn').style.display = 'none';
       document.getElementById('appView').style.display = 'none';
       document.getElementById('loginView').style.display = 'block';
       document.getElementById('loginErr').textContent = msg;
+    }
+
+    function toggleSidebar() {
+      const aside = document.querySelector('#appView aside');
+      const bd = document.getElementById('sidebarBackdrop');
+      if (!aside) return;
+      const open = aside.classList.toggle('open');
+      bd.classList.toggle('open', open);
+    }
+
+    function closeSidebar() {
+      const aside = document.querySelector('#appView aside');
+      const bd = document.getElementById('sidebarBackdrop');
+      if (aside) aside.classList.remove('open');
+      if (bd) bd.classList.remove('open');
     }
 
     async function handleLogin(e) {
@@ -349,23 +599,933 @@
       const res = await api('/admin/api/collections');
       collections = res.collections;
       renderNav();
-      if (!current && collections.length) await selectCollection(collections[0].name);
+      await syncRouteFromHash();
     }
 
     function renderNav() {
+      const dashItem = document.getElementById('dashNavItem');
+      if (dashItem) dashItem.className = `nav-item ${current === '__dashboard__' ? 'active' : ''}`;
+      const infaqItem = document.getElementById('infaqNavItem');
+      if (infaqItem) infaqItem.className = `nav-item nav-sub ${current === '__infaq__' ? 'active' : ''}`;
+      const infaqProgItem = document.getElementById('infaqProgramNavItem');
+      if (infaqProgItem) infaqProgItem.className = `nav-item nav-sub ${current === '__infaq_program__' ? 'active' : ''}`;
+      const infaqTrxItem = document.getElementById('infaqTransaksiNavItem');
+      if (infaqTrxItem) infaqTrxItem.className = `nav-item nav-sub ${current === '__infaq_transaksi__' ? 'active' : ''}`;
+      const tokoItem = document.getElementById('tokoNavItem');
+      if (tokoItem) tokoItem.className = `nav-item nav-sub ${current === '__toko__' ? 'active' : ''}`;
+      const tokoProdukItem = document.getElementById('tokoProdukNavItem');
+      if (tokoProdukItem) tokoProdukItem.className = `nav-item nav-sub ${current === '__toko_produk__' ? 'active' : ''}`;
+      const tokoTrxItem = document.getElementById('tokoTransaksiNavItem');
+      if (tokoTrxItem) tokoTrxItem.className = `nav-item nav-sub ${current === '__toko_transaksi__' ? 'active' : ''}`;
       const el = document.getElementById('navList');
       el.innerHTML = collections.map((c) => `
-        <div class="nav-item ${current === c.name ? 'active' : ''}" onclick="selectCollection('${c.name}')">
+        <a class="nav-item ${current === c.name ? 'active' : ''}" href="/admin/${c.name}" onclick="event.preventDefault(); goRoute('${c.name}')">
           <span>${c.name}</span>
           <span class="badge">${c.count}</span>
-        </div>
+        </a>
       `).join('');
+    }
+
+    function goRoute(route) {
+      closeSidebar();
+      const clean = String(route || 'dashboard').replace(/^\/+/, '');
+      const targetPath = clean === 'dashboard' ? '/admin/' : `/admin/${clean}`;
+      if (window.location.pathname !== targetPath || window.location.hash) {
+        history.pushState({}, '', targetPath);
+      }
+      syncRouteFromHash();
+    }
+
+    async function syncRouteFromHash() {
+      if (!getToken() || !collections.length) return;
+      const hashRaw = (window.location.hash || '').replace(/^#\/?/, '').trim();
+      if (hashRaw) {
+        const cleanPath = hashRaw === 'dashboard' ? '/admin/' : `/admin/${hashRaw}`;
+        history.replaceState({}, '', cleanPath);
+      }
+      const pathSub = window.location.pathname.replace(/^\/admin\/?/, '').replace(/\/+$/, '');
+      const raw = pathSub;
+      if (!raw || raw === 'dashboard') {
+        await selectDashboard();
+        return;
+      }
+      if (raw === 'infaq') {
+        await selectInfaqPage('infaq');
+        return;
+      }
+      if (raw === 'infaq/program') {
+        await selectInfaqPage('program');
+        return;
+      }
+      if (raw === 'infaq/transaksi') {
+        await selectInfaqPage('transaksi');
+        return;
+      }
+      if (raw === 'toko') {
+        await selectShopPage('toko');
+        return;
+      }
+      if (raw === 'toko/produk') {
+        await selectShopPage('produk');
+        return;
+      }
+      if (raw === 'toko/transaksi') {
+        await selectShopPage('transaksi');
+        return;
+      }
+      if (raw.startsWith('toko/')) {
+        await selectShopPage('detail', raw.slice(5));
+        return;
+      }
+      const match = collections.find((c) => c.name === raw);
+      if (match) {
+        await selectCollection(match.name);
+      } else {
+        await selectDashboard();
+      }
+    }
+
+    window.addEventListener('popstate', () => {
+      syncRouteFromHash();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeModal();
+        closeInfaqModal();
+      }
+    });
+
+    const fmtRp = (n) => {
+      const num = Math.round(Number(n || 0));
+      const sign = num < 0 ? '-' : '';
+      return sign + 'Rp ' + String(Math.abs(num)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    };
+    const MONEY_FIELDS = new Set(['amount', 'price', 'target', 'collected', 'subtotal', 'deliveryFee', 'total', 'basicPrice']);
+    const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+    const fmtDateTime = (iso) => iso ? new Date(iso).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+
+    async function selectDashboard() {
+      current = '__dashboard__';
+      currentData = null;
+      renderNav();
+      document.getElementById('colTitle').textContent = 'Dashboard DKM';
+      document.getElementById('searchBox').style.display = 'none';
+      document.getElementById('addBtn').style.display = 'none';
+      document.getElementById('editObjBtn').style.display = 'none';
+
+      const area = document.getElementById('contentArea');
+      area.innerHTML = '<div class="dash-panel">Memuat ringkasan...</div>';
+      const d = await api('/admin/api/dashboard');
+      const s = d.stats;
+
+      area.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi-card highlight" onclick="goRoute('cashEntries')">
+            <div class="kpi-label">Saldo Kas Masjid</div>
+            <div class="kpi-value">${fmtRp(s.cashBalance)}</div>
+            <div class="kpi-sub">Bulan ini: +${fmtRp(s.cashMonthIn)} / -${fmtRp(s.cashMonthOut)}</div>
+          </div>
+          <div class="kpi-card" onclick="goRoute('donations')">
+            <div class="kpi-label">Infaq Lunas</div>
+            <div class="kpi-value">${fmtRp(s.donationsTotal)}</div>
+            <div class="kpi-sub">${s.donationsCount} transaksi berhasil</div>
+          </div>
+          <div class="kpi-card" onclick="goRoute('orders')">
+            <div class="kpi-label">Omzet Toko Jamaah</div>
+            <div class="kpi-value">${fmtRp(s.shopSalesTotal)}</div>
+            <div class="kpi-sub">${s.ordersPaidCount} pesanan lunas · ${s.merchantsCount} toko · ${s.productsCount} produk</div>
+          </div>
+          <div class="kpi-card" onclick="goRoute('users')">
+            <div class="kpi-label">Jamaah &amp; Agenda</div>
+            <div class="kpi-value">${s.usersCount} pengguna</div>
+            <div class="kpi-sub">${s.upcomingKajian} kajian mendatang · ${s.kegiatanCount} kegiatan</div>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <div class="dash-panel">
+            <div class="dash-panel-head">
+              <h3>Program Infaq Aktif</h3>
+              <button onclick="goRoute('campaigns')">Kelola</button>
+            </div>
+            ${d.campaigns.length ? d.campaigns.map((c) => {
+              const pct = c.target ? Math.min(100, Math.round((c.collected / c.target) * 100)) : 0;
+              return `
+                <div style="margin-bottom:12px;">
+                  <div style="display:flex;justify-content:space-between;font-weight:600;">
+                    <span>${esc(c.title)}</span>
+                    <span>${pct}%</span>
+                  </div>
+                  <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
+                  <div style="font-size:12px;color:var(--muted);">${fmtRp(c.collected)} dari ${fmtRp(c.target)}</div>
+                </div>
+              `;
+            }).join('') : '<div style="color:var(--muted);">Belum ada program aktif.</div>'}
+          </div>
+
+          <div class="dash-panel">
+            <div class="dash-panel-head">
+              <h3>Donasi Terbaru</h3>
+              <button onclick="goRoute('infaq/transaksi')">Lihat semua</button>
+            </div>
+            ${renderDataTable({
+              emptyText: 'Belum ada donasi lunas.',
+              columns: [
+                { label: 'Nomor', render: (x) => `<code>${esc(x.ref)}</code>` },
+                { label: 'Keperluan', render: (x) => esc(x.title) },
+                { label: 'Nominal', render: (x) => `<strong>${fmtRp(x.amount)}</strong>` },
+              ],
+              rows: d.recentDonations,
+            })}
+          </div>
+
+          <div class="dash-panel">
+            <div class="dash-panel-head">
+              <h3>Pesanan Toko Terbaru</h3>
+              <button onclick="goRoute('orders')">Lihat semua</button>
+            </div>
+            ${renderDataTable({
+              emptyText: 'Belum ada pesanan.',
+              columns: [
+                { label: 'No Order', render: (o) => `<code>${esc(o.no || o.id)}</code>` },
+                { label: 'Status', render: (o) => renderStatusBadge(o.status) },
+                { label: 'Total', render: (o) => fmtRp(o.total) },
+              ],
+              rows: d.recentOrders,
+            })}
+          </div>
+
+          <div class="dash-panel">
+            <div class="dash-panel-head">
+              <h3>Mutasi Kas Terbaru</h3>
+              <button onclick="goRoute('cashEntries')">Lihat semua</button>
+            </div>
+            ${renderDataTable({
+              emptyText: 'Belum ada mutasi kas.',
+              columns: [
+                { label: 'Tanggal', render: (e) => fmtDate(e.at) },
+                { label: 'Keterangan', render: (e) => esc(e.title) },
+                {
+                  label: 'Jumlah',
+                  render: (e) => `<span style="color:${e.type === 'in' ? 'var(--accent)' : 'var(--danger)'};font-weight:600;">${e.type === 'in' ? '+' : '-'}${fmtRp(e.amount)}</span>`,
+                },
+              ],
+              rows: d.recentCash,
+            })}
+          </div>
+        </div>
+      `;
+    }
+
+    let shopState = { merchants: [], products: [], orders: [], users: [] };
+    let shopTab = 'toko';
+    let selectedMerchantId = '';
+    let shopFilterMerchant = '';
+    let shopFilterProduct = '';
+    let shopFilterStatus = '';
+
+    async function selectShopPage(tab = 'toko', merchantId = '') {
+      shopTab = ['produk', 'transaksi', 'detail'].includes(tab) ? tab : 'toko';
+      selectedMerchantId = shopTab === 'detail' ? merchantId : '';
+      current = shopTab === 'produk' ? '__toko_produk__' : (shopTab === 'transaksi' ? '__toko_transaksi__' : '__toko__');
+      currentData = null;
+      renderNav();
+      document.getElementById('colTitle').textContent =
+        shopTab === 'produk'
+          ? 'Semua Produk Toko Jamaah'
+          : (shopTab === 'transaksi' ? 'Transaksi Produk' : (shopTab === 'detail' ? 'Detail Toko' : 'Toko Jamaah'));
+      document.getElementById('searchBox').style.display = 'none';
+      document.getElementById('addBtn').style.display = 'none';
+      document.getElementById('editObjBtn').style.display = 'none';
+
+      const area = document.getElementById('contentArea');
+      area.innerHTML = '<div class="dash-panel">Memuat data toko &amp; produk...</div>';
+      const [merchantsRes, productsRes, ordersRes, usersRes] = await Promise.all([
+        api('/admin/api/collections/merchants'),
+        api('/admin/api/collections/products'),
+        api('/admin/api/collections/orders'),
+        api('/admin/api/collections/users'),
+      ]);
+      shopState = {
+        merchants: merchantsRes.items || [],
+        products: productsRes.items || [],
+        orders: ordersRes.items || [],
+        users: usersRes.items || [],
+      };
+      renderShopPage();
+    }
+
+    function renderShopPage() {
+      const area = document.getElementById('contentArea');
+      const { merchants, products, orders, users } = shopState;
+      const paidStatuses = new Set(['paid', 'preparing', 'ready', 'done']);
+      const paidOrders = orders.filter((o) => paidStatuses.has(o.status));
+
+      const merchantById = new Map(merchants.map((m) => [m.id, m]));
+      const userById = new Map(users.map((u) => [u.id, u]));
+
+      // Hitung terjual & omzet per produk dari order yang sudah dibayar
+      const productStats = new Map();
+      for (const o of paidOrders) {
+        for (const it of (o.items || [])) {
+          const cur = productStats.get(it.productId) || { qty: 0, revenue: 0 };
+          cur.qty += Number(it.qty || 0);
+          cur.revenue += Number(it.price || 0) * Number(it.qty || 0);
+          productStats.set(it.productId, cur);
+        }
+      }
+
+      const totalShopRevenue = paidOrders.reduce((s, o) => s + Number(o.subtotal || 0), 0);
+      const openMerchants = merchants.filter((m) => m.open).length;
+      const activeProducts = products.filter((p) => p.active).length;
+
+      const kpiHtml = `
+        <div class="kpi-grid">
+          <div class="kpi-card highlight" onclick="goRoute('toko')">
+            <div class="kpi-label">Total Omzet Toko (Lunas)</div>
+            <div class="kpi-value">${fmtRp(totalShopRevenue)}</div>
+            <div class="kpi-sub">${paidOrders.length} pesanan lunas dari ${orders.length} total pesanan</div>
+          </div>
+          <div class="kpi-card" onclick="goRoute('toko')">
+            <div class="kpi-label">Toko Terdaftar</div>
+            <div class="kpi-value">${merchants.length} toko</div>
+            <div class="kpi-sub">${openMerchants} buka · ${merchants.length - openMerchants} tutup</div>
+          </div>
+          <div class="kpi-card" onclick="goRoute('toko/produk')">
+            <div class="kpi-label">Total Produk</div>
+            <div class="kpi-value">${products.length} produk</div>
+            <div class="kpi-sub">${activeProducts} aktif</div>
+          </div>
+          <div class="kpi-card" onclick="goRoute('toko/transaksi')">
+            <div class="kpi-label">Transaksi Produk</div>
+            <div class="kpi-value">${orders.length} pesanan</div>
+            <div class="kpi-sub">${paidOrders.length} lunas/diproses</div>
+          </div>
+        </div>
+      `;
+
+      if (shopTab === 'produk') {
+        const filteredProducts = products.filter((p) => !shopFilterMerchant || p.merchantId === shopFilterMerchant);
+        area.innerHTML = `
+          ${kpiHtml}
+          <div class="dash-panel">
+            <div class="dash-panel-head" style="flex-wrap:wrap;gap:10px;">
+              <h3>Semua Produk (${filteredProducts.length})</h3>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <select onchange="shopFilterMerchant=this.value;renderShopPage()" style="padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);">
+                  <option value="">Semua Toko</option>
+                  ${merchants.map((m) => `<option value="${esc(m.id)}" ${shopFilterMerchant === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
+                </select>
+                <button onclick="goRoute('products')">Kelola JSON</button>
+              </div>
+            </div>
+            ${renderDataTable({
+              emptyText: 'Belum ada produk.',
+              columns: [
+                {
+                  label: 'Foto',
+                  center: true,
+                  render: (p) => p.imageUrl
+                    ? `<img src="${esc(p.imageUrl)}" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
+                    : `<span style="color:var(--muted);font-size:11px;">-</span>`,
+                },
+                { label: 'Nama Produk', render: (p) => `<strong>${esc(p.name)}</strong>` },
+                { label: 'Toko', render: (p) => esc((merchantById.get(p.merchantId) || {}).name || '-') },
+                { label: 'Kategori', render: (p) => esc(p.category || '-') },
+                { label: 'Harga', render: (p) => fmtRp(p.price) },
+                { label: 'Stok', center: true, render: (p) => String(p.stock ?? 0) },
+                { label: 'Terjual', center: true, render: (p) => `<strong>${(productStats.get(p.id) || { qty: 0 }).qty}</strong>` },
+                { label: 'Omzet Produk', render: (p) => fmtRp((productStats.get(p.id) || { revenue: 0 }).revenue) },
+                { label: 'Status', center: true, render: (p) => renderVisibilityIcon(!p.active) },
+                {
+                  label: 'Aksi',
+                  render: (p) => `<div class="actions"><button onclick="shopFilterMerchant='${esc(p.merchantId)}';shopFilterProduct='${esc(p.id)}';goRoute('toko/transaksi')">Transaksi</button></div>`,
+                },
+              ],
+              rows: filteredProducts,
+            })}
+          </div>
+        `;
+        return;
+      }
+
+      if (shopTab === 'transaksi') {
+        const sortedOrders = [...orders]
+          .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+          .filter((o) => {
+            if (shopFilterMerchant && o.merchantId !== shopFilterMerchant) return false;
+            if (shopFilterStatus && o.status !== shopFilterStatus) return false;
+            if (shopFilterProduct && !(o.items || []).some((it) => it.productId === shopFilterProduct)) return false;
+            return true;
+          });
+        const productOptions = products.filter((p) => !shopFilterMerchant || p.merchantId === shopFilterMerchant);
+
+        area.innerHTML = `
+          ${kpiHtml}
+          <div class="dash-panel">
+            <div class="dash-panel-head" style="flex-wrap:wrap;gap:10px;">
+              <h3>Transaksi Produk (${sortedOrders.length})</h3>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <select onchange="shopFilterMerchant=this.value;shopFilterProduct='';renderShopPage()" style="padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);">
+                  <option value="">Semua Toko</option>
+                  ${merchants.map((m) => `<option value="${esc(m.id)}" ${shopFilterMerchant === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
+                </select>
+                <select onchange="shopFilterProduct=this.value;renderShopPage()" style="padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);">
+                  <option value="">Semua Produk</option>
+                  ${productOptions.map((p) => `<option value="${esc(p.id)}" ${shopFilterProduct === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+                </select>
+                <select onchange="shopFilterStatus=this.value;renderShopPage()" style="padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);">
+                  <option value="">Semua Status</option>
+                  ${['pending_payment', 'paid', 'preparing', 'ready', 'done', 'cancelled', 'rejected'].map((st) => `<option value="${st}" ${shopFilterStatus === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            ${renderDataTable({
+              emptyText: 'Belum ada transaksi produk.',
+              columns: [
+                { label: 'No Order', render: (o) => `<div><code>${esc(o.no || o.id)}</code></div><div style="font-size:11px;color:var(--muted);">${esc(o.paymentRef || '')}</div>` },
+                { label: 'Toko', render: (o) => esc((merchantById.get(o.merchantId) || {}).name || '-') },
+                { label: 'Pembeli', render: (o) => esc((userById.get(o.buyerId) || {}).name || '-') },
+                {
+                  label: 'Item Produk',
+                  render: (o) => (o.items || []).map((it) => `<div>${esc(it.name)} × ${it.qty} (${fmtRp(it.price)})</div>`).join(''),
+                },
+                { label: 'Ambil', render: (o) => esc(o.pickup === 'antar' ? 'Antar' : 'Masjid') },
+                { label: 'Status', center: true, render: (o) => renderStatusBadge(o.status) },
+                { label: 'Total', render: (o) => `<strong>${fmtRp(Number(o.subtotal || 0) + Number(o.deliveryFee || 0))}</strong>` },
+                { label: 'Tanggal', render: (o) => fmtDate(o.createdAt) },
+              ],
+              rows: sortedOrders,
+            })}
+          </div>
+        `;
+        return;
+      }
+
+      // Tab detail toko: /admin/toko/<id>
+      if (shopTab === 'detail') {
+        const activeMerchant = selectedMerchantId ? merchantById.get(selectedMerchantId) : null;
+        if (!activeMerchant) {
+          area.innerHTML = `<div class="dash-panel"><p>Toko tidak ditemukan.</p><button onclick="goRoute('toko')">← Kembali ke Daftar Toko</button></div>`;
+          return;
+        }
+        document.getElementById('colTitle').textContent = activeMerchant.name;
+        const owner = userById.get(activeMerchant.userId);
+        const mProducts = products.filter((p) => p.merchantId === activeMerchant.id);
+        const mOrders = [...orders]
+          .filter((o) => o.merchantId === activeMerchant.id)
+          .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+        const mPaidOrders = mOrders.filter((o) => paidStatuses.has(o.status));
+        const mRevenue = mPaidOrders.reduce((s, o) => s + Number(o.subtotal || 0), 0);
+
+        area.innerHTML = `
+          <div style="margin-bottom:14px;">
+            <button onclick="goRoute('toko')">← Kembali ke Daftar Toko</button>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-card highlight">
+              <div class="kpi-label">Omzet ${esc(activeMerchant.name)}</div>
+              <div class="kpi-value">${fmtRp(mRevenue)}</div>
+              <div class="kpi-sub">${mPaidOrders.length} pesanan lunas dari ${mOrders.length} total pesanan</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Pemilik &amp; Lokasi</div>
+              <div class="kpi-value" style="font-size:17px;">${owner ? esc(owner.name) : '-'}</div>
+              <div class="kpi-sub">${owner ? esc(owner.phone) + ' · ' : ''}Blok ${esc(activeMerchant.block || '-')} · ${activeMerchant.open ? 'Buka' : 'Tutup'}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Produk Toko</div>
+              <div class="kpi-value">${mProducts.length} produk</div>
+              <div class="kpi-sub">${mProducts.filter((p) => p.active).length} aktif</div>
+            </div>
+          </div>
+
+          <div class="dash-panel" style="margin-bottom:16px;">
+            <div class="dash-panel-head">
+              <h3>Produk ${esc(activeMerchant.name)} (${mProducts.length})</h3>
+            </div>
+            ${renderDataTable({
+              emptyText: 'Toko ini belum memiliki produk.',
+              columns: [
+                {
+                  label: 'Foto',
+                  center: true,
+                  render: (p) => p.imageUrl
+                    ? `<img src="${esc(p.imageUrl)}" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
+                    : `<span style="color:var(--muted);font-size:11px;">-</span>`,
+                },
+                { label: 'Nama Produk', render: (p) => `<strong>${esc(p.name)}</strong>` },
+                { label: 'Kategori', render: (p) => esc(p.category || '-') },
+                { label: 'Harga', render: (p) => fmtRp(p.price) },
+                { label: 'Stok', center: true, render: (p) => String(p.stock ?? 0) },
+                { label: 'Terjual', center: true, render: (p) => `<strong>${(productStats.get(p.id) || { qty: 0 }).qty}</strong>` },
+                { label: 'Omzet Produk', render: (p) => fmtRp((productStats.get(p.id) || { revenue: 0 }).revenue) },
+                { label: 'Aktif', center: true, render: (p) => renderVisibilityIcon(!p.active) },
+              ],
+              rows: mProducts,
+            })}
+          </div>
+
+          <div class="dash-panel">
+            <div class="dash-panel-head">
+              <h3>Transaksi ${esc(activeMerchant.name)} (${mOrders.length})</h3>
+            </div>
+            ${renderDataTable({
+              emptyText: 'Belum ada transaksi di toko ini.',
+              columns: [
+                { label: 'No Order', render: (o) => `<div><code>${esc(o.no || o.id)}</code></div><div style="font-size:11px;color:var(--muted);">${esc(o.paymentRef || '')}</div>` },
+                { label: 'Pembeli', render: (o) => esc((userById.get(o.buyerId) || {}).name || '-') },
+                { label: 'Item Produk', render: (o) => (o.items || []).map((it) => `<div>${esc(it.name)} × ${it.qty} (${fmtRp(it.price)})</div>`).join('') },
+                { label: 'Ambil', render: (o) => esc(o.pickup === 'antar' ? 'Antar' : 'Masjid') },
+                { label: 'Status', center: true, render: (o) => renderStatusBadge(o.status) },
+                { label: 'Total', render: (o) => `<strong>${fmtRp(Number(o.subtotal || 0) + Number(o.deliveryFee || 0))}</strong>` },
+                { label: 'Tgl Dibuat', render: (o) => fmtDateTime(o.createdAt) },
+              ],
+              rows: mOrders,
+            })}
+          </div>
+        `;
+        return;
+      }
+
+      // Tab default: Daftar Toko
+      area.innerHTML = `
+        ${kpiHtml}
+        <div class="dash-panel">
+          <div class="dash-panel-head">
+            <h3>Daftar Toko (${merchants.length})</h3>
+            <button onclick="goRoute('merchants')">Kelola JSON</button>
+          </div>
+          ${renderDataTable({
+            emptyText: 'Belum ada toko terdaftar.',
+            columns: [
+              { label: 'Nama Toko', render: (m) => `<strong>${esc(m.name)}</strong>` },
+              {
+                label: 'Pemilik',
+                render: (m) => {
+                  const u = userById.get(m.userId);
+                  return u ? `${esc(u.name)} <span style="color:var(--muted);">(${esc(u.phone)})</span>` : '<span style="color:var(--muted);">-</span>';
+                },
+              },
+              { label: 'Blok', render: (m) => esc(m.block || '-') },
+              { label: 'Status', center: true, render: (m) => `<span class="pill">${m.open ? 'Buka' : 'Tutup'}</span>` },
+              { label: 'Produk', center: true, render: (m) => String(products.filter((p) => p.merchantId === m.id).length) },
+              { label: 'Order Lunas', center: true, render: (m) => String(paidOrders.filter((o) => o.merchantId === m.id).length) },
+              { label: 'Omzet', render: (m) => `<strong>${fmtRp(paidOrders.filter((o) => o.merchantId === m.id).reduce((s, o) => s + Number(o.subtotal || 0), 0))}</strong>` },
+              {
+                label: 'Aksi',
+                render: (m) => `<div class="actions"><button class="primary" onclick="goRoute('toko/${esc(m.id)}')">Lihat Produk &amp; Transaksi</button></div>`,
+              },
+            ],
+            rows: merchants,
+          })}
+        </div>
+      `;
+    }
+
+    const INFAQ_ICONS = ['mosque', 'build', 'bolt', 'family', 'book', 'quran', 'star', 'zakat'];
+    let infaqState = { categories: [], campaigns: [], donations: [] };
+    let infaqFormCtx = null;
+
+    let infaqTab = 'infaq';
+
+    async function selectInfaqPage(tab = 'infaq') {
+      infaqTab = ['program', 'transaksi'].includes(tab) ? tab : 'infaq';
+      current = infaqTab === 'program' ? '__infaq_program__' : (infaqTab === 'transaksi' ? '__infaq_transaksi__' : '__infaq__');
+      currentData = null;
+      renderNav();
+      document.getElementById('colTitle').textContent = infaqTab === 'program' ? 'Program Infaq' : (infaqTab === 'transaksi' ? 'Transaksi Donasi' : 'Infaq & Keperluan');
+      document.getElementById('searchBox').style.display = 'none';
+      document.getElementById('addBtn').style.display = 'none';
+      document.getElementById('editObjBtn').style.display = 'none';
+
+      const area = document.getElementById('contentArea');
+      area.innerHTML = '<div class="dash-panel">Memuat data infaq...</div>';
+      const [cats, camps, dons] = await Promise.all([
+        api('/admin/api/collections/categories'),
+        api('/admin/api/collections/campaigns'),
+        api('/admin/api/collections/donations'),
+      ]);
+      infaqState = {
+        categories: cats.items || [],
+        campaigns: camps.items || [],
+        donations: dons.items || [],
+      };
+      renderInfaqPage();
+    }
+
+    function renderStatusBadge(status) {
+      const s = String(status || '').toLowerCase();
+      if (s === 'paid' || s === 'done') {
+        return `<span class="pill paid">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          ${esc(status)}
+        </span>`;
+      }
+      if (s === 'pending' || s === 'pending_payment') {
+        return `<span class="pill pending">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          ${esc(status)}
+        </span>`;
+      }
+      if (s === 'preparing' || s === 'ready') {
+        return `<span class="pill progress">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+          ${esc(status)}
+        </span>`;
+      }
+      if (s === 'cancelled' || s === 'rejected' || s === 'expired') {
+        return `<span class="pill failed">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" x2="9" y1="9" y2="15"/><line x1="9" x2="15" y1="9" y2="15"/></svg>
+          ${esc(status)}
+        </span>`;
+      }
+      return `<span class="pill">${esc(status)}</span>`;
+    }
+
+    function renderVisibilityIcon(hidden) {
+      if (hidden) {
+        return `<span class="icon-status hidden" title="Tersembunyi" aria-label="Tersembunyi">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+        </span>`;
+      }
+      return `<span class="icon-status visible" title="Tampil" aria-label="Tampil">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+      </span>`;
+    }
+
+    function renderDataTable({ columns, rows, emptyText = 'Tidak ada data.' }) {
+      if (!rows || !rows.length) {
+        return `<div class="table-wrap" style="padding:20px;color:var(--muted);">${esc(emptyText)}</div>`;
+      }
+      return `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="col-no">No</th>
+                ${columns.map((col) => `<th class="${col.center ? 'col-center' : ''}">${esc(col.label)}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((row, i) => `
+                <tr>
+                  <td class="col-no">${i + 1}</td>
+                  ${columns.map((col) => `<td class="${col.center ? 'col-center' : ''}" ${col.title ? `title="${esc(col.title(row))}"` : ''}>${col.render(row, i)}</td>`).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderInfaqPage() {
+      const area = document.getElementById('contentArea');
+      const { categories, campaigns, donations } = infaqState;
+      const sortedDons = [...donations].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+
+      if (infaqTab === 'program') {
+        const campPaidDons = donations.filter((d) => d.status === 'paid' && d.campaignId);
+        const qrisForCampaign = (cid) => campPaidDons
+          .filter((d) => d.campaignId === cid)
+          .reduce((s, d) => s + Number(d.amount || 0), 0);
+        const totalCollected = campaigns.reduce((s, c) => s + Number(c.collected || 0), 0);
+        const totalTarget = campaigns.reduce((s, c) => s + Number(c.target || 0), 0);
+        const totalPct = totalTarget ? Math.min(100, Math.round((totalCollected / totalTarget) * 100)) : 0;
+        const activeCount = campaigns.filter((c) => c.active).length;
+        const campPaidTotal = campPaidDons.reduce((s, d) => s + Number(d.amount || 0), 0);
+        const totalManual = Math.max(0, totalCollected - campPaidTotal);
+
+        area.innerHTML = `
+          <div class="kpi-grid">
+            <div class="kpi-card highlight">
+              <div class="kpi-label">Total Terkumpul (Semua Program)</div>
+              <div class="kpi-value">${fmtRp(totalCollected)}</div>
+              <div class="kpi-sub">Manual: ${fmtRp(totalManual)} · QRIS: ${fmtRp(campPaidTotal)}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Total Target Program</div>
+              <div class="kpi-value">${fmtRp(totalTarget)}</div>
+              <div class="kpi-sub">${totalPct}% tercapai · Kurang: ${fmtRp(Math.max(0, totalTarget - totalCollected))}</div>
+            </div>
+            <div class="kpi-card" onclick="goRoute('infaq/transaksi')">
+              <div class="kpi-label">Dari QRIS / Online (Lunas)</div>
+              <div class="kpi-value">${fmtRp(campPaidTotal)}</div>
+              <div class="kpi-sub">${campPaidDons.length} transaksi · ${activeCount} program aktif</div>
+            </div>
+          </div>
+          <div class="dash-panel">
+            <div class="dash-panel-head">
+              <h3>Program / Campaign Infaq (${campaigns.length})</h3>
+              <button class="primary" onclick="openCampaignForm()">+ Tambah Program</button>
+            </div>
+            ${renderDataTable({
+              emptyText: 'Belum ada program infaq.',
+              columns: [
+                { label: 'Judul', render: (p) => `<strong>${esc(p.title)}</strong>${p.featured ? ' <span class="pill">Featured</span>' : ''}` },
+                { label: 'Kategori', render: (p) => esc(p.categoryId || '') },
+                {
+                  label: 'Terkumpul',
+                  render: (p) => {
+                    const col = Number(p.collected || 0);
+                    const qris = qrisForCampaign(p.id);
+                    const manual = Math.max(0, col - qris);
+                    const tgt = Number(p.target || 0);
+                    const pct = tgt ? Math.min(100, Math.round((col / tgt) * 100)) : 0;
+                    const rem = Math.max(0, tgt - col);
+                    return `
+                      <div style="min-width:190px;">
+                        <div style="display:flex;justify-content:space-between;gap:8px;">
+                          <strong>${fmtRp(col)}</strong>
+                          <span style="color:var(--muted);">${pct}%</span>
+                        </div>
+                        <div class="prog-track" style="height:6px;margin:4px 0;"><div class="prog-fill" style="width:${pct}%"></div></div>
+                        <div style="font-size:11px;color:var(--muted);">Manual: ${fmtRp(manual)} · QRIS: ${fmtRp(qris)}</div>
+                        <div style="font-size:11px;color:var(--muted);">${rem === 0 && tgt > 0 ? 'Target tercapai' : 'Kurang ' + fmtRp(rem)}</div>
+                      </div>
+                    `;
+                  },
+                },
+                { label: 'Target', render: (p) => fmtRp(p.target) },
+                { label: 'Deadline', render: (p) => fmtDate(p.deadline) },
+                { label: 'Status', center: true, render: (p) => `<span class="pill">${p.active ? 'Aktif' : 'Nonaktif'}</span>` },
+                {
+                  label: 'Aksi',
+                  render: (p) => `<div class="actions"><button onclick="openCampaignForm('${esc(p.id)}')">Edit</button><button class="danger" onclick="deleteInfaqItem('campaigns','${esc(p.id)}')">Hapus</button></div>`,
+                },
+              ],
+              rows: campaigns,
+            })}
+          </div>
+        `;
+        return;
+      }
+
+      if (infaqTab === 'transaksi') {
+        area.innerHTML = `
+          <div class="dash-panel">
+            <div class="dash-panel-head">
+              <h3>Transaksi Donasi (${sortedDons.length})</h3>
+            </div>
+            ${renderDataTable({
+              emptyText: 'Belum ada transaksi donasi.',
+              columns: [
+                { label: 'Order ID', render: (d) => `<code>${esc(d.paymentRef || d.receiptNo || d.id)}</code>` },
+                { label: 'Keperluan', render: (d) => esc(d.title || '') },
+                { label: 'Nominal', render: (d) => `<strong>${fmtRp(d.amount)}</strong>` },
+                { label: 'Metode', render: (d) => esc(d.method || '') },
+                { label: 'Status', center: true, render: (d) => renderStatusBadge(d.status) },
+                { label: 'Tgl Dibuat', render: (d) => fmtDateTime(d.createdAt) },
+                { label: 'Tgl Bayar', render: (d) => (d.paidAt ? fmtDateTime(d.paidAt) : '<span style="color:var(--muted);">-</span>') },
+                {
+                  label: 'Aksi',
+                  center: true,
+                  render: (d) => d.status === 'paid'
+                    ? '<span style="color:var(--muted);font-size:12px;">-</span>'
+                    : `<div class="actions"><button class="danger" onclick="deleteInfaqItem('donations','${esc(d.id)}')">Hapus</button></div>`,
+                },
+              ],
+              rows: sortedDons,
+            })}
+          </div>
+        `;
+        return;
+      }
+
+      area.innerHTML = `
+        <div class="dash-panel">
+          <div class="dash-panel-head">
+            <h3>Keperluan Infaq (${categories.length})</h3>
+            <button class="primary" onclick="openCategoryForm()">+ Tambah Keperluan</button>
+          </div>
+          ${renderDataTable({
+            emptyText: 'Belum ada keperluan infaq.',
+            columns: [
+              { label: 'ID', render: (c) => `<code>${esc(c.id)}</code>` },
+              { label: 'Nama', render: (c) => `<strong>${esc(c.name)}</strong>` },
+              { label: 'Deskripsi', render: (c) => esc(c.desc || '') },
+              { label: 'Icon', render: (c) => esc(c.icon || '') },
+              { label: 'Tampil', center: true, render: (c) => renderVisibilityIcon(!!c.hidden) },
+              {
+                label: 'Aksi',
+                render: (c) => `<div class="actions"><button onclick="openCategoryForm('${esc(c.id)}')">Edit</button><button class="danger" onclick="deleteInfaqItem('categories','${esc(c.id)}')">Hapus</button></div>`,
+              },
+            ],
+            rows: categories,
+          })}
+        </div>
+      `;
+    }
+
+    function closeInfaqModal() {
+      document.getElementById('infaqModalBackdrop').classList.remove('open');
+    }
+
+    function openCategoryForm(id = null) {
+      const existing = id ? infaqState.categories.find((c) => c.id === id) : null;
+      infaqFormCtx = { kind: 'category', id };
+      document.getElementById('infaqModalTitle').textContent = existing ? `Edit Keperluan (${existing.name})` : 'Tambah Keperluan Infaq';
+      document.getElementById('infaqForm').innerHTML = `
+        <div class="field">
+          <label>ID (slug unik, huruf kecil tanpa spasi)</label>
+          <input name="id" type="text" value="${esc(existing ? existing.id : '')}" ${existing ? 'readonly' : 'required'} placeholder="misal: qurban" />
+        </div>
+        <div class="field">
+          <label>Nama Keperluan</label>
+          <input name="name" type="text" value="${esc(existing ? existing.name : '')}" required placeholder="misal: Qurban Idul Adha" />
+        </div>
+        <div class="field">
+          <label>Deskripsi</label>
+          <input name="desc" type="text" value="${esc(existing ? existing.desc || '' : '')}" placeholder="Keterangan singkat..." />
+        </div>
+        <div class="field">
+          <label>Icon</label>
+          <select name="icon" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;">
+            ${INFAQ_ICONS.map((ic) => `<option value="${ic}" ${existing && existing.icon === ic ? 'selected' : ''}>${ic}</option>`).join('')}
+          </select>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+          <input name="hidden" type="checkbox" ${existing && existing.hidden ? 'checked' : ''} />
+          <span>Sembunyikan dari daftar keperluan</span>
+        </label>
+        <div id="infaqFormErr" class="err"></div>
+        <div class="modal-footer">
+          <button type="button" onclick="closeInfaqModal()">Batal</button>
+          <button type="submit" class="primary">Simpan</button>
+        </div>
+      `;
+      document.getElementById('infaqModalBackdrop').classList.add('open');
+    }
+
+    function fmtThousand(v) {
+      const digits = String(v ?? '').replace(/\D/g, '');
+      if (!digits) return '';
+      return String(Number(digits)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+    function parseThousand(v) {
+      const digits = String(v ?? '').replace(/\D/g, '');
+      return digits ? Number(digits) : 0;
+    }
+    function formatThousandInput(el) {
+      el.value = fmtThousand(el.value);
+    }
+
+    function openCampaignForm(id = null) {
+      const existing = id ? infaqState.campaigns.find((c) => c.id === id) : null;
+      infaqFormCtx = { kind: 'campaign', id };
+      const deadlineVal = existing && existing.deadline ? String(existing.deadline).slice(0, 10) : '';
+      document.getElementById('infaqModalTitle').textContent = existing ? 'Edit Program Infaq' : 'Tambah Program Infaq';
+      document.getElementById('infaqForm').innerHTML = `
+        <div class="field">
+          <label>Judul Program</label>
+          <input name="title" type="text" value="${esc(existing ? existing.title : '')}" required placeholder="misal: Renovasi Serambi Masjid" />
+        </div>
+        <div class="field">
+          <label>Kategori</label>
+          <select name="categoryId" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;">
+            ${infaqState.categories.map((c) => `<option value="${esc(c.id)}" ${existing && existing.categoryId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Target Dana (Rp)</label>
+          <input name="target" type="text" inputmode="numeric" value="${esc(fmtThousand(existing ? existing.target : 50000000))}" oninput="formatThousandInput(this)" required />
+        </div>
+        <div class="field">
+          <label>Dana Terkumpul (Rp)</label>
+          <input name="collected" type="text" inputmode="numeric" value="${esc(fmtThousand(existing ? existing.collected : 0))}" oninput="formatThousandInput(this)" required />
+        </div>
+        <div class="field">
+          <label>Batas Waktu (Deadline)</label>
+          <input name="deadline" type="date" value="${esc(deadlineVal)}" required />
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+          <input name="featured" type="checkbox" ${existing && existing.featured ? 'checked' : ''} />
+          <span>Tampilkan sebagai Infaq Pilihan di Beranda</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+          <input name="active" type="checkbox" ${!existing || existing.active ? 'checked' : ''} />
+          <span>Program Aktif</span>
+        </label>
+        <div id="infaqFormErr" class="err"></div>
+        <div class="modal-footer">
+          <button type="button" onclick="closeInfaqModal()">Batal</button>
+          <button type="submit" class="primary">Simpan</button>
+        </div>
+      `;
+      document.getElementById('infaqModalBackdrop').classList.add('open');
+    }
+
+    async function submitInfaqForm(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('infaqFormErr');
+      errEl.textContent = '';
+      const fd = new FormData(e.target);
+      try {
+        if (infaqFormCtx.kind === 'category') {
+          const payload = {
+            id: String(fd.get('id') || '').trim().toLowerCase().replace(/\s+/g, '-'),
+            name: String(fd.get('name') || '').trim(),
+            desc: String(fd.get('desc') || '').trim(),
+            icon: String(fd.get('icon') || 'mosque'),
+            hidden: fd.get('hidden') === 'on',
+          };
+          if (infaqFormCtx.id) {
+            await api(`/admin/api/collections/categories/${encodeURIComponent(infaqFormCtx.id)}`, { method: 'PUT', body: JSON.stringify(payload) });
+          } else {
+            await api('/admin/api/collections/categories', { method: 'POST', body: JSON.stringify(payload) });
+          }
+        } else {
+          const dStr = String(fd.get('deadline'));
+          const payload = {
+            title: String(fd.get('title') || '').trim(),
+            categoryId: String(fd.get('categoryId') || 'umum'),
+            target: parseThousand(fd.get('target')),
+            collected: parseThousand(fd.get('collected')),
+            deadline: new Date(`${dStr}T23:59:59+07:00`).toISOString(),
+            featured: fd.get('featured') === 'on',
+            active: fd.get('active') === 'on',
+          };
+          if (infaqFormCtx.id) {
+            await api(`/admin/api/collections/campaigns/${encodeURIComponent(infaqFormCtx.id)}`, { method: 'PUT', body: JSON.stringify(payload) });
+          } else {
+            await api('/admin/api/collections/campaigns', { method: 'POST', body: JSON.stringify(payload) });
+          }
+        }
+        closeInfaqModal();
+        await loadCollections();
+        await selectInfaqPage(infaqTab);
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    }
+
+    async function confirmInfaqPayment(ref) {
+      if (!confirm(`Tandai pembayaran ${ref} sebagai lunas?`)) return;
+      try {
+        await api(`/api/payments/${encodeURIComponent(ref)}/confirm`, { method: 'POST' });
+        await selectInfaqPage(infaqTab);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function deleteInfaqItem(col, id) {
+      if (!confirm('Yakin ingin menghapus data ini?')) return;
+      try {
+        await api(`/admin/api/collections/${encodeURIComponent(col)}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        await loadCollections();
+        await selectInfaqPage(infaqTab);
+      } catch (err) {
+        alert(err.message);
+      }
     }
 
     async function selectCollection(name) {
       current = name;
       renderNav();
       document.getElementById('colTitle').textContent = name;
+      document.getElementById('searchBox').style.display = 'inline-block';
       document.getElementById('searchBox').value = '';
       currentData = await api('/admin/api/collections/' + encodeURIComponent(name));
       renderCurrent();
@@ -414,34 +1574,24 @@
       }
       const cols = keys.slice(0, 7);
 
-      area.innerHTML = `
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                ${cols.map((c) => `<th>${esc(c)}</th>`).join('')}
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${items.map((it) => {
-                const rowId = it.id ? String(it.id) : '_idx_' + it._idx;
-                return `
-                  <tr>
-                    ${cols.map((c) => `<td title="${esc(fmtCell(it[c]))}">${esc(fmtCell(it[c]))}</td>`).join('')}
-                    <td>
-                      <div class="actions">
-                        <button onclick="openEditModal('${esc(rowId)}')">Edit</button>
-                        <button class="danger" onclick="deleteItem('${esc(rowId)}')">Hapus</button>
-                      </div>
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
+      area.innerHTML = renderDataTable({
+        emptyText: 'Tidak ada data.',
+        columns: [
+          ...cols.map((c) => ({
+            label: c,
+            title: (it) => (MONEY_FIELDS.has(c) && it[c] != null ? fmtRp(it[c]) : fmtCell(it[c])),
+            render: (it) => esc(MONEY_FIELDS.has(c) && it[c] != null ? fmtRp(it[c]) : fmtCell(it[c])),
+          })),
+          {
+            label: 'Aksi',
+            render: (it) => {
+              const rowId = it.id ? String(it.id) : '_idx_' + it._idx;
+              return `<div class="actions"><button onclick="openEditModal('${esc(rowId)}')">Edit</button><button class="danger" onclick="deleteItem('${esc(rowId)}')">Hapus</button></div>`;
+            },
+          },
+        ],
+        rows: items,
+      });
     }
 
     function posterKeyFor(col, obj) {

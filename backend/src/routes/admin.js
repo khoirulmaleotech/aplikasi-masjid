@@ -46,6 +46,73 @@ function getCollectionOrThrow(d, name) {
 
 r.use(admin);
 
+r.get('/dashboard', wrap(async (_req, res) => {
+  const d = db.get();
+  const month = now().slice(0, 7);
+
+  const opening = Number((d.settings && d.settings.cashOpeningBalance) || 0);
+  const cashAll = d.cashEntries || [];
+  const cashBalance = opening + cashAll.reduce((s, e) => s + (e.type === 'in' ? Number(e.amount || 0) : -Number(e.amount || 0)), 0);
+  const cashMonthIn = cashAll.filter((e) => e.type === 'in' && String(e.at || '').slice(0, 7) === month).reduce((s, e) => s + Number(e.amount || 0), 0);
+  const cashMonthOut = cashAll.filter((e) => e.type === 'out' && String(e.at || '').slice(0, 7) === month).reduce((s, e) => s + Number(e.amount || 0), 0);
+
+  const paidDonations = (d.donations || []).filter((x) => x.status === 'paid');
+  const totalDonations = paidDonations.reduce((s, x) => s + Number(x.amount || 0), 0);
+
+  const orders = d.orders || [];
+  const paidOrders = orders.filter((o) => ['paid', 'preparing', 'ready', 'done'].includes(o.status));
+  const totalShopSales = paidOrders.reduce((s, o) => s + Number(o.subtotal || 0), 0);
+
+  const upcomingKajian = (d.kajian || []).filter((k) => k.startsAt && k.startsAt >= now().slice(0, 10)).length;
+
+  const recentDonations = [...paidDonations]
+    .sort((a, b) => String(b.paidAt || b.createdAt || '').localeCompare(String(a.paidAt || a.createdAt || '')))
+    .slice(0, 5)
+    .map((x) => ({
+      id: x.id,
+      ref: x.receiptNo || x.paymentRef || '-',
+      title: x.title,
+      amount: x.amount,
+      at: x.paidAt || x.createdAt,
+    }));
+
+  const recentOrders = [...orders]
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+    .slice(0, 5)
+    .map((o) => ({
+      id: o.id,
+      no: o.no,
+      status: o.status,
+      total: Number(o.subtotal || 0) + Number(o.deliveryFee || 0),
+      at: o.createdAt,
+    }));
+
+  const recentCash = [...cashAll]
+    .sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))
+    .slice(0, 5);
+
+  res.json({
+    stats: {
+      cashBalance,
+      cashMonthIn,
+      cashMonthOut,
+      donationsCount: paidDonations.length,
+      donationsTotal: totalDonations,
+      usersCount: (d.users || []).length,
+      merchantsCount: (d.merchants || []).length,
+      productsCount: (d.products || []).filter((p) => p.active).length,
+      ordersPaidCount: paidOrders.length,
+      shopSalesTotal: totalShopSales,
+      upcomingKajian,
+      kegiatanCount: (d.kegiatan || []).length,
+    },
+    campaigns: (d.campaigns || []).filter((c) => c.active),
+    recentDonations,
+    recentOrders,
+    recentCash,
+  });
+}));
+
 r.post('/upload', wrap(async (req, res) => {
   const { dataUrl, folder } = req.body || {};
   const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || '');

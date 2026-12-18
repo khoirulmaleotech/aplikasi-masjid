@@ -92,7 +92,18 @@ r.post('/notifications/read', auth, (req, res) => {
 r.get('/reports/cash', (req, res) => {
   const d = db.get();
   const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : now().slice(0, 7);
-  const all = d.cashEntries;
+  const infaqIn = (d.donations || [])
+    .filter((x) => x.status === 'paid')
+    .map((x) => ({
+      id: x.id,
+      type: 'in',
+      title: x.title || 'Infaq',
+      note: x.receiptNo || x.paymentRef || 'QRIS',
+      amount: Number(x.amount || 0),
+      at: x.paidAt || x.createdAt,
+    }));
+  const manualEntries = (d.cashEntries || []).filter((e) => !e.donationId);
+  const all = [...infaqIn, ...manualEntries];
   const balance = d.settings.cashOpeningBalance + all.reduce((s, e) => s + (e.type === 'in' ? e.amount : -e.amount), 0);
   const inMonth = all.filter((e) => e.at.slice(0, 7) === month).sort((a, b) => b.at.localeCompare(a.at));
   const sum = (t) => inMonth.filter((e) => e.type === t).reduce((s, e) => s + e.amount, 0);

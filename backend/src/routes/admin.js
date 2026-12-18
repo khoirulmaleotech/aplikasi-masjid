@@ -51,12 +51,22 @@ r.get('/dashboard', wrap(async (_req, res) => {
   const month = now().slice(0, 7);
 
   const opening = Number((d.settings && d.settings.cashOpeningBalance) || 0);
-  const cashAll = d.cashEntries || [];
+  const paidDonations = (d.donations || []).filter((x) => x.status === 'paid');
+  const infaqCashIn = paidDonations.map((x) => ({
+    id: x.id,
+    type: 'in',
+    source: 'infaq',
+    title: x.title || 'Infaq',
+    note: x.receiptNo || x.paymentRef || 'QRIS',
+    amount: Number(x.amount || 0),
+    at: x.paidAt || x.createdAt,
+  }));
+  const manualCash = (d.cashEntries || []).filter((e) => !e.donationId).map((e) => ({ ...e, source: 'manual' }));
+  const cashAll = [...infaqCashIn, ...manualCash];
   const cashBalance = opening + cashAll.reduce((s, e) => s + (e.type === 'in' ? Number(e.amount || 0) : -Number(e.amount || 0)), 0);
   const cashMonthIn = cashAll.filter((e) => e.type === 'in' && String(e.at || '').slice(0, 7) === month).reduce((s, e) => s + Number(e.amount || 0), 0);
   const cashMonthOut = cashAll.filter((e) => e.type === 'out' && String(e.at || '').slice(0, 7) === month).reduce((s, e) => s + Number(e.amount || 0), 0);
 
-  const paidDonations = (d.donations || []).filter((x) => x.status === 'paid');
   const totalDonations = paidDonations.reduce((s, x) => s + Number(x.amount || 0), 0);
 
   const orders = d.orders || [];

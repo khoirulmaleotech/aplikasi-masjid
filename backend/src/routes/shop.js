@@ -83,8 +83,8 @@ payments.onPaid('order', (p) => {
   }
   notify(p.userId, 'Pembayaran berhasil', 'Penjual sedang menyiapkan pesanan Anda', 'toko', '/pesanan');
   if (p.meta && p.meta.roundUp > 0) {
-    const seq = db.nextSeq('donation');
-    d.donations.push({ id: uid(), userId: p.userId, categoryId: 'umum', campaignId: null, title: 'Pembulatan belanja Toko Jamaah', amount: p.meta.roundUp, method: p.method, anonymous: false, status: 'paid', createdAt: p.createdAt, paidAt: p.paidAt, receiptNo: `INF-${new Date().getFullYear()}-${String(seq).padStart(6, '0')}`, paymentRef: p.ref });
+    const recNo = p.ref;
+    d.donations.push({ id: uid(), userId: p.userId, categoryId: 'umum', campaignId: null, title: 'Pembulatan belanja Toko Jamaah', amount: p.meta.roundUp, method: p.method, anonymous: false, status: 'paid', createdAt: p.createdAt, paidAt: p.paidAt, receiptNo: recNo, paymentRef: p.ref });
   }
 });
 

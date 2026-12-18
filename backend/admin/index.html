@@ -442,6 +442,12 @@
       <a id="dashNavItem" class="nav-item active" href="/admin/dashboard" onclick="event.preventDefault(); goRoute('dashboard')">
         <span>Dashboard</span>
       </a>
+      <a id="usersNavItem" class="nav-item" href="/admin/pengguna" onclick="event.preventDefault(); goRoute('pengguna')">
+        <span>Akun Pengguna</span>
+      </a>
+      <a id="kasNavItem" class="nav-item" href="/admin/kas" onclick="event.preventDefault(); goRoute('kas')">
+        <span>Saldo Kas</span>
+      </a>
       <div class="nav-group-label">Infaq &amp; Keperluan</div>
       <a id="infaqNavItem" class="nav-item nav-sub" href="/admin/infaq" onclick="event.preventDefault(); goRoute('infaq')">
         <span>↳ Infaq</span>
@@ -505,6 +511,18 @@
     <div class="modal" style="max-width:520px;">
       <h3 id="infaqModalTitle">Form Infaq</h3>
       <form id="infaqForm" onsubmit="submitInfaqForm(event)"></form>
+    </div>
+  </div>
+
+  <div id="confirmModalBackdrop" class="modal-backdrop" onclick="if (event.target === this) closeConfirmModal()">
+    <div class="modal" style="max-width:420px;">
+      <h3 id="confirmModalTitle">Konfirmasi Hapus</h3>
+      <p id="confirmModalMsg" style="margin:0 0 12px;color:var(--muted);font-size:13.5px;line-height:1.5;"></p>
+      <div id="confirmModalErr" class="err"></div>
+      <div class="modal-footer">
+        <button type="button" onclick="closeConfirmModal()">Batal</button>
+        <button type="button" id="confirmModalBtn" class="danger" onclick="runConfirmAction()">Ya, Hapus</button>
+      </div>
     </div>
   </div>
 
@@ -605,6 +623,10 @@
     function renderNav() {
       const dashItem = document.getElementById('dashNavItem');
       if (dashItem) dashItem.className = `nav-item ${current === '__dashboard__' ? 'active' : ''}`;
+      const usersItem = document.getElementById('usersNavItem');
+      if (usersItem) usersItem.className = `nav-item ${current === '__pengguna__' ? 'active' : ''}`;
+      const kasItem = document.getElementById('kasNavItem');
+      if (kasItem) kasItem.className = `nav-item ${current === '__kas__' ? 'active' : ''}`;
       const infaqItem = document.getElementById('infaqNavItem');
       if (infaqItem) infaqItem.className = `nav-item nav-sub ${current === '__infaq__' ? 'active' : ''}`;
       const infaqProgItem = document.getElementById('infaqProgramNavItem');
@@ -649,6 +671,14 @@
         await selectDashboard();
         return;
       }
+      if (raw === 'pengguna') {
+        await selectUsersPage();
+        return;
+      }
+      if (raw === 'kas') {
+        await selectKasPage();
+        return;
+      }
       if (raw === 'infaq') {
         await selectInfaqPage('infaq');
         return;
@@ -688,10 +718,42 @@
     window.addEventListener('popstate', () => {
       syncRouteFromHash();
     });
+    let confirmActionFn = null;
+    function openConfirmModal({ title = 'Konfirmasi Hapus', message = 'Yakin ingin menghapus data ini?', confirmLabel = 'Ya, Hapus', danger = true, onConfirm }) {
+      confirmActionFn = onConfirm;
+      document.getElementById('confirmModalTitle').textContent = title;
+      document.getElementById('confirmModalMsg').textContent = message;
+      document.getElementById('confirmModalErr').textContent = '';
+      const btn = document.getElementById('confirmModalBtn');
+      btn.textContent = confirmLabel;
+      btn.className = danger ? 'danger' : 'primary';
+      btn.disabled = false;
+      document.getElementById('confirmModalBackdrop').classList.add('open');
+    }
+    function closeConfirmModal() {
+      confirmActionFn = null;
+      document.getElementById('confirmModalBackdrop').classList.remove('open');
+    }
+    async function runConfirmAction() {
+      if (!confirmActionFn) return;
+      const btn = document.getElementById('confirmModalBtn');
+      const errEl = document.getElementById('confirmModalErr');
+      btn.disabled = true;
+      errEl.textContent = '';
+      try {
+        await confirmActionFn();
+        closeConfirmModal();
+      } catch (err) {
+        errEl.textContent = err.message || 'Gagal memproses permintaan';
+        btn.disabled = false;
+      }
+    }
+
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeModal();
         closeInfaqModal();
+        closeConfirmModal();
       }
     });
 
@@ -720,7 +782,7 @@
 
       area.innerHTML = `
         <div class="kpi-grid">
-          <div class="kpi-card highlight" onclick="goRoute('cashEntries')">
+          <div class="kpi-card highlight" onclick="goRoute('kas')">
             <div class="kpi-label">Saldo Kas Masjid</div>
             <div class="kpi-value">${fmtRp(s.cashBalance)}</div>
             <div class="kpi-sub">Bulan ini: +${fmtRp(s.cashMonthIn)} / -${fmtRp(s.cashMonthOut)}</div>
@@ -735,7 +797,7 @@
             <div class="kpi-value">${fmtRp(s.shopSalesTotal)}</div>
             <div class="kpi-sub">${s.ordersPaidCount} pesanan lunas · ${s.merchantsCount} toko · ${s.productsCount} produk</div>
           </div>
-          <div class="kpi-card" onclick="goRoute('users')">
+          <div class="kpi-card" onclick="goRoute('pengguna')">
             <div class="kpi-label">Jamaah &amp; Agenda</div>
             <div class="kpi-value">${s.usersCount} pengguna</div>
             <div class="kpi-sub">${s.upcomingKajian} kajian mendatang · ${s.kegiatanCount} kegiatan</div>
@@ -798,7 +860,7 @@
           <div class="dash-panel">
             <div class="dash-panel-head">
               <h3>Mutasi Kas Terbaru</h3>
-              <button onclick="goRoute('cashEntries')">Lihat semua</button>
+              <button onclick="goRoute('kas')">Lihat semua</button>
             </div>
             ${renderDataTable({
               emptyText: 'Belum ada mutasi kas.',
@@ -815,6 +877,500 @@
           </div>
         </div>
       `;
+    }
+
+    let usersState = [];
+    let usersFilterRole = '';
+    let usersSearch = '';
+    let userFormCtx = null;
+
+    async function selectUsersPage() {
+      current = '__pengguna__';
+      currentData = null;
+      renderNav();
+      document.getElementById('colTitle').textContent = 'Akun Pengguna';
+      document.getElementById('searchBox').style.display = 'none';
+      document.getElementById('addBtn').style.display = 'none';
+      document.getElementById('editObjBtn').style.display = 'none';
+
+      const area = document.getElementById('contentArea');
+      area.innerHTML = '<div class="dash-panel">Memuat data pengguna...</div>';
+      const res = await api('/admin/api/collections/users');
+      usersState = res.items || [];
+      renderUsersPage();
+    }
+
+    function renderUsersPage() {
+      const area = document.getElementById('contentArea');
+      const total = usersState.length;
+      const admins = usersState.filter((u) => u.role === 'admin').length;
+      const jamaahs = usersState.filter((u) => u.role !== 'admin').length;
+      const verified = usersState.filter((u) => u.verified).length;
+
+      const q = usersSearch.trim().toLowerCase();
+      const filtered = usersState.filter((u) => {
+        if (usersFilterRole && u.role !== usersFilterRole) return false;
+        if (q) {
+          const hay = `${u.name || ''} ${u.username || ''} ${u.phone || ''} ${u.email || ''} ${u.block || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      area.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi-card highlight" onclick="usersFilterRole='';renderUsersPage()">
+            <div class="kpi-label">Total Akun</div>
+            <div class="kpi-value">${total} pengguna</div>
+            <div class="kpi-sub">${verified} terverifikasi</div>
+          </div>
+          <div class="kpi-card" onclick="usersFilterRole='admin';renderUsersPage()">
+            <div class="kpi-label">Admin DKM</div>
+            <div class="kpi-value">${admins} akun</div>
+            <div class="kpi-sub">Pengurus Masjid</div>
+          </div>
+          <div class="kpi-card" onclick="usersFilterRole='jamaah';renderUsersPage()">
+            <div class="kpi-label">Jamaah</div>
+            <div class="kpi-value">${jamaahs} akun</div>
+            <div class="kpi-sub">Warga / Pengguna aplikasi</div>
+          </div>
+        </div>
+
+        <div class="dash-panel">
+          <div class="dash-panel-head" style="flex-wrap:wrap;gap:10px;">
+            <h3>Daftar Akun Pengguna (${filtered.length})</h3>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input type="search" class="search" placeholder="Cari nama, HP, email, blok..." value="${esc(usersSearch)}" oninput="usersSearch=this.value;renderUsersPage()" />
+              <select onchange="usersFilterRole=this.value;renderUsersPage()" style="padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);">
+                <option value="">Semua Role</option>
+                <option value="jamaah" ${usersFilterRole === 'jamaah' ? 'selected' : ''}>jamaah</option>
+                <option value="admin" ${usersFilterRole === 'admin' ? 'selected' : ''}>admin</option>
+              </select>
+              <button class="primary" onclick="openUserForm()">+ Tambah Akun</button>
+            </div>
+          </div>
+          ${renderDataTable({
+            emptyText: 'Belum ada akun pengguna.',
+            columns: [
+              {
+                label: 'Nama',
+                render: (u) => `<strong>${esc(u.name || '')}</strong>${u.username ? ` <span class="pill">@${esc(u.username)}</span>` : ''}`,
+              },
+              { label: 'Nomor HP', render: (u) => `<code>${esc(u.phone || '-')}</code>` },
+              { label: 'Email', render: (u) => esc(u.email || '-') },
+              { label: 'Blok', render: (u) => esc(u.block || '-') },
+              {
+                label: 'Role',
+                center: true,
+                render: (u) => `<span class="pill ${u.role === 'admin' ? 'progress' : ''}">${esc(u.role || 'jamaah')}</span>`,
+              },
+              {
+                label: 'Verifikasi',
+                center: true,
+                render: (u) => renderStatusBadge(u.verified ? 'paid' : 'pending'),
+              },
+              { label: 'Tgl Daftar', render: (u) => fmtDateTime(u.createdAt) },
+              {
+                label: 'Aksi',
+                render: (u) => `<div class="actions">
+                  <button onclick="openUserForm('${esc(u.id)}')">Edit</button>
+                  <button onclick="openUserPasswordForm('${esc(u.id)}')">Ubah Password</button>
+                  <button class="danger" onclick="deleteUserAccount('${esc(u.id)}','${esc(u.name || '')}')">Hapus</button>
+                </div>`,
+              },
+            ],
+            rows: filtered,
+          })}
+        </div>
+      `;
+    }
+
+    function openUserForm(id = null) {
+      const existing = id ? usersState.find((u) => u.id === id) : null;
+      userFormCtx = { mode: 'user', id };
+      document.getElementById('infaqModalTitle').textContent = existing ? `Edit Akun (${existing.name})` : 'Tambah Akun Pengguna';
+      document.getElementById('infaqForm').innerHTML = `
+        <div class="field">
+          <label>Nama Lengkap</label>
+          <input name="name" type="text" value="${esc(existing ? existing.name || '' : '')}" required />
+        </div>
+        <div class="field">
+          <label>Nomor HP / WhatsApp</label>
+          <input name="phone" type="text" value="${esc(existing ? existing.phone || '' : '')}" placeholder="62812..." required />
+        </div>
+        <div class="field">
+          <label>Username (opsional, untuk login admin)</label>
+          <input name="username" type="text" value="${esc(existing ? existing.username || '' : '')}" placeholder="kosongkan jika tidak perlu" />
+        </div>
+        <div class="field">
+          <label>Email (opsional)</label>
+          <input name="email" type="email" value="${esc(existing ? existing.email || '' : '')}" />
+        </div>
+        <div class="field">
+          <label>Blok Rumah</label>
+          <input name="block" type="text" value="${esc(existing ? existing.block || '' : '')}" placeholder="misal: A-12" />
+        </div>
+        <div class="field">
+          <label>Role</label>
+          <select name="role">
+            <option value="jamaah" ${!existing || existing.role !== 'admin' ? 'selected' : ''}>jamaah</option>
+            <option value="admin" ${existing && existing.role === 'admin' ? 'selected' : ''}>admin</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>${existing ? 'Password Baru (kosongkan jika tidak diubah)' : 'Password'}</label>
+          <input name="password" type="password" ${existing ? '' : 'required'} minlength="6" placeholder="${existing ? 'Kosongkan jika tetap' : 'Minimal 6 karakter'}" />
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+          <input name="verified" type="checkbox" ${!existing || existing.verified ? 'checked' : ''} />
+          <span>Akun terverifikasi</span>
+        </label>
+        <div id="infaqFormErr" class="err"></div>
+        <div class="modal-footer">
+          <button type="button" onclick="closeInfaqModal()">Batal</button>
+          <button type="submit" class="primary">Simpan</button>
+        </div>
+      `;
+      document.getElementById('infaqForm').onsubmit = submitUserForm;
+      document.getElementById('infaqModalBackdrop').classList.add('open');
+    }
+
+    function openUserPasswordForm(id) {
+      const existing = usersState.find((u) => u.id === id);
+      if (!existing) return;
+      userFormCtx = { mode: 'password', id };
+      document.getElementById('infaqModalTitle').textContent = `Ubah Password — ${existing.name}`;
+      document.getElementById('infaqForm').innerHTML = `
+        <div class="field">
+          <label>Password Baru</label>
+          <input name="password" type="password" minlength="6" required placeholder="Minimal 6 karakter" />
+        </div>
+        <div class="field">
+          <label>Ulangi Password Baru</label>
+          <input name="confirm" type="password" minlength="6" required placeholder="Ketik ulang password baru" />
+        </div>
+        <div id="infaqFormErr" class="err"></div>
+        <div class="modal-footer">
+          <button type="button" onclick="closeInfaqModal()">Batal</button>
+          <button type="submit" class="primary">Simpan Password</button>
+        </div>
+      `;
+      document.getElementById('infaqForm').onsubmit = submitUserForm;
+      document.getElementById('infaqModalBackdrop').classList.add('open');
+    }
+
+    async function submitUserForm(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('infaqFormErr');
+      errEl.textContent = '';
+      const fd = new FormData(e.target);
+      try {
+        if (userFormCtx.mode === 'password') {
+          const pw = String(fd.get('password') || '');
+          const cf = String(fd.get('confirm') || '');
+          if (pw.length < 6) throw new Error('Password minimal 6 karakter');
+          if (pw !== cf) throw new Error('Konfirmasi password tidak cocok');
+          await api(`/admin/api/collections/users/${encodeURIComponent(userFormCtx.id)}`, {
+            method: 'PUT',
+            body: JSON.stringify({ password: pw }),
+          });
+        } else {
+          const payload = {
+            name: String(fd.get('name') || '').trim(),
+            phone: String(fd.get('phone') || '').trim(),
+            email: String(fd.get('email') || '').trim() || null,
+            block: String(fd.get('block') || '').trim(),
+            role: String(fd.get('role') || 'jamaah'),
+            verified: fd.get('verified') === 'on',
+          };
+          const uname = String(fd.get('username') || '').trim();
+          if (uname) payload.username = uname;
+          const pw = String(fd.get('password') || '');
+          if (pw) payload.password = pw;
+          if (userFormCtx.id) {
+            await api(`/admin/api/collections/users/${encodeURIComponent(userFormCtx.id)}`, {
+              method: 'PUT',
+              body: JSON.stringify(payload),
+            });
+          } else {
+            await api('/admin/api/collections/users', {
+              method: 'POST',
+              body: JSON.stringify(payload),
+            });
+          }
+        }
+        closeInfaqModal();
+        await loadCollections();
+        await selectUsersPage();
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    }
+
+    function deleteUserAccount(id, name) {
+      openConfirmModal({
+        title: 'Hapus Akun Pengguna',
+        message: `Yakin ingin menghapus akun "${name}"? Tindakan ini tidak dapat dibatalkan.`,
+        onConfirm: async () => {
+          await api(`/admin/api/collections/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          await loadCollections();
+          await selectUsersPage();
+        },
+      });
+    }
+
+    let kasState = { opening: 0, entries: [], donations: [] };
+    let kasFilterType = '';
+    let kasFilterMonth = '';
+    let kasFormCtx = null;
+
+    async function selectKasPage() {
+      current = '__kas__';
+      currentData = null;
+      renderNav();
+      document.getElementById('colTitle').textContent = 'Saldo Kas Masjid';
+      document.getElementById('searchBox').style.display = 'none';
+      document.getElementById('addBtn').style.display = 'none';
+      document.getElementById('editObjBtn').style.display = 'none';
+
+      const area = document.getElementById('contentArea');
+      area.innerHTML = '<div class="dash-panel">Memuat data kas...</div>';
+      const [settingsRes, cashRes, donsRes] = await Promise.all([
+        api('/admin/api/collections/settings'),
+        api('/admin/api/collections/cashEntries'),
+        api('/admin/api/collections/donations'),
+      ]);
+      kasState = {
+        opening: Number((settingsRes.item && settingsRes.item.cashOpeningBalance) || 0),
+        entries: cashRes.items || [],
+        donations: donsRes.items || [],
+      };
+      renderKasPage();
+    }
+
+    function renderKasPage() {
+      const area = document.getElementById('contentArea');
+      const { opening, entries, donations } = kasState;
+      const infaqIn = donations
+        .filter((d) => d.status === 'paid')
+        .map((d) => ({
+          id: d.id,
+          type: 'in',
+          source: 'infaq',
+          title: d.title || 'Infaq',
+          note: d.receiptNo || d.paymentRef || 'QRIS',
+          amount: Number(d.amount || 0),
+          at: d.paidAt || d.createdAt,
+        }));
+      const manualEntries = entries
+        .filter((e) => !e.donationId)
+        .map((e) => ({ ...e, source: 'manual' }));
+      const combined = [...infaqIn, ...manualEntries];
+
+      const totalInfaqIn = infaqIn.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const totalManualIn = manualEntries.filter((e) => e.type === 'in').reduce((s, e) => s + Number(e.amount || 0), 0);
+      const totalIn = totalInfaqIn + totalManualIn;
+      const totalOut = manualEntries.filter((e) => e.type === 'out').reduce((s, e) => s + Number(e.amount || 0), 0);
+      const balance = opening + totalIn - totalOut;
+
+      const months = [...new Set(combined.map((e) => String(e.at || '').slice(0, 7)).filter((m) => /^\d{4}-\d{2}$/.test(m)))].sort().reverse();
+      const sorted = [...combined]
+        .sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))
+        .filter((e) => {
+          if (kasFilterType && e.type !== kasFilterType) return false;
+          if (kasFilterMonth && String(e.at || '').slice(0, 7) !== kasFilterMonth) return false;
+          return true;
+        });
+
+      area.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi-card highlight">
+            <div class="kpi-label">Saldo Kas Saat Ini</div>
+            <div class="kpi-value">${fmtRp(balance)}</div>
+            <div class="kpi-sub">Saldo Awal + Kas Masuk - Kas Keluar</div>
+          </div>
+          <div class="kpi-card" onclick="openOpeningBalanceForm()">
+            <div class="kpi-label">Saldo Awal (Klik untuk ubah)</div>
+            <div class="kpi-value">${fmtRp(opening)}</div>
+            <div class="kpi-sub">Pengaturan kas awal masjid</div>
+          </div>
+          <div class="kpi-card" onclick="kasFilterType=kasFilterType==='in'?'':'in';renderKasPage()">
+            <div class="kpi-label">Kas Masuk (Otomatis Infaq)</div>
+            <div class="kpi-value" style="color:var(--accent);">+${fmtRp(totalIn)}</div>
+            <div class="kpi-sub">Dari Infaq Paid: ${fmtRp(totalInfaqIn)}${totalManualIn ? ` · Lainnya: ${fmtRp(totalManualIn)}` : ''}</div>
+          </div>
+          <div class="kpi-card" onclick="kasFilterType=kasFilterType==='out'?'':'out';renderKasPage()">
+            <div class="kpi-label">Kas Keluar (Input Manual)</div>
+            <div class="kpi-value" style="color:var(--danger);">-${fmtRp(totalOut)}</div>
+            <div class="kpi-sub">${manualEntries.filter((e) => e.type === 'out').length} transaksi keluar</div>
+          </div>
+        </div>
+
+        <div class="dash-panel">
+          <div class="dash-panel-head" style="flex-wrap:wrap;gap:10px;">
+            <h3>Mutasi Kas (${sorted.length})</h3>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <select onchange="kasFilterMonth=this.value;renderKasPage()" style="padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);">
+                <option value="">Semua Bulan</option>
+                ${months.map((m) => `<option value="${esc(m)}" ${kasFilterMonth === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+              </select>
+              <select onchange="kasFilterType=this.value;renderKasPage()" style="padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);">
+                <option value="">Semua Tipe</option>
+                <option value="in" ${kasFilterType === 'in' ? 'selected' : ''}>Masuk (Infaq)</option>
+                <option value="out" ${kasFilterType === 'out' ? 'selected' : ''}>Keluar (Manual)</option>
+              </select>
+              <button class="primary" onclick="openKasForm()">+ Catat Kas Keluar</button>
+            </div>
+          </div>
+          ${renderDataTable({
+            emptyText: 'Belum ada mutasi kas.',
+            columns: [
+              { label: 'Tanggal', render: (e) => fmtDateTime(e.at) },
+              {
+                label: 'Tipe',
+                center: true,
+                render: (e) => e.type === 'in'
+                  ? '<span class="pill paid">Masuk</span>'
+                  : '<span class="pill failed">Keluar</span>',
+              },
+              {
+                label: 'Sumber',
+                center: true,
+                render: (e) => e.source === 'infaq'
+                  ? '<span class="pill progress">Infaq (Otomatis)</span>'
+                  : '<span class="pill">Manual</span>',
+              },
+              { label: 'Keterangan', render: (e) => `<strong>${esc(e.title || '')}</strong>` },
+              { label: 'Catatan', render: (e) => esc(e.note || '-') },
+              {
+                label: 'Jumlah',
+                render: (e) => `<strong style="color:${e.type === 'in' ? 'var(--accent)' : 'var(--danger)'};">${e.type === 'in' ? '+' : '-'}${fmtRp(e.amount)}</strong>`,
+              },
+              {
+                label: 'Aksi',
+                center: true,
+                render: (e) => e.source === 'infaq'
+                  ? '<span style="color:var(--muted);font-size:12px;">Otomatis</span>'
+                  : `<div class="actions">
+                      <button onclick="openKasForm('${esc(e.id)}')">Edit</button>
+                      <button class="danger" onclick="deleteKasEntry('${esc(e.id)}')">Hapus</button>
+                    </div>`,
+              },
+            ],
+            rows: sorted,
+          })}
+        </div>
+      `;
+    }
+
+    function openOpeningBalanceForm() {
+      kasFormCtx = { mode: 'opening' };
+      document.getElementById('infaqModalTitle').textContent = 'Ubah Saldo Awal Kas';
+      document.getElementById('infaqForm').innerHTML = `
+        <div class="field">
+          <label>Saldo Awal Kas (Rp)</label>
+          <input name="cashOpeningBalance" type="text" inputmode="numeric" value="${esc(fmtThousand(kasState.opening))}" oninput="formatThousandInput(this)" required />
+        </div>
+        <div id="infaqFormErr" class="err"></div>
+        <div class="modal-footer">
+          <button type="button" onclick="closeInfaqModal()">Batal</button>
+          <button type="submit" class="primary">Simpan</button>
+        </div>
+      `;
+      document.getElementById('infaqForm').onsubmit = submitKasForm;
+      document.getElementById('infaqModalBackdrop').classList.add('open');
+    }
+
+    function openKasForm(id = null) {
+      const existing = id ? kasState.entries.find((e) => e.id === id) : null;
+      kasFormCtx = { mode: 'entry', id };
+      const dateVal = existing && existing.at ? String(existing.at).slice(0, 10) : new Date().toISOString().slice(0, 10);
+      document.getElementById('infaqModalTitle').textContent = existing ? 'Edit Mutasi Kas' : 'Catat Kas Keluar';
+      document.getElementById('infaqForm').innerHTML = `
+        <div class="field">
+          <label>Tipe Mutasi</label>
+          <select name="type">
+            <option value="out" ${!existing || existing.type === 'out' ? 'selected' : ''}>Kas Keluar (out)</option>
+            <option value="in" ${existing && existing.type === 'in' ? 'selected' : ''}>Kas Masuk (in)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Keterangan / Judul</label>
+          <input name="title" type="text" value="${esc(existing ? existing.title || '' : '')}" required placeholder="misal: Infaq Jum'at / Bayar Listrik" />
+        </div>
+        <div class="field">
+          <label>Catatan (opsional)</label>
+          <input name="note" type="text" value="${esc(existing ? existing.note || '' : '')}" placeholder="misal: 120 donatur / Operasional" />
+        </div>
+        <div class="field">
+          <label>Nominal (Rp)</label>
+          <input name="amount" type="text" inputmode="numeric" value="${esc(fmtThousand(existing ? existing.amount : ''))}" oninput="formatThousandInput(this)" required />
+        </div>
+        <div class="field">
+          <label>Tanggal</label>
+          <input name="at" type="date" value="${esc(dateVal)}" required />
+        </div>
+        <div id="infaqFormErr" class="err"></div>
+        <div class="modal-footer">
+          <button type="button" onclick="closeInfaqModal()">Batal</button>
+          <button type="submit" class="primary">Simpan</button>
+        </div>
+      `;
+      document.getElementById('infaqForm').onsubmit = submitKasForm;
+      document.getElementById('infaqModalBackdrop').classList.add('open');
+    }
+
+    async function submitKasForm(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('infaqFormErr');
+      errEl.textContent = '';
+      const fd = new FormData(e.target);
+      try {
+        if (kasFormCtx.mode === 'opening') {
+          await api('/admin/api/collections/settings/_singleton', {
+            method: 'PUT',
+            body: JSON.stringify({ cashOpeningBalance: parseThousand(fd.get('cashOpeningBalance')) }),
+          });
+        } else {
+          const amount = parseThousand(fd.get('amount'));
+          if (amount <= 0) throw new Error('Nominal harus lebih dari 0');
+          const payload = {
+            type: String(fd.get('type') || 'in'),
+            title: String(fd.get('title') || '').trim(),
+            note: String(fd.get('note') || '').trim(),
+            amount,
+            at: new Date(`${String(fd.get('at'))}T12:00:00+07:00`).toISOString(),
+          };
+          if (kasFormCtx.id) {
+            await api(`/admin/api/collections/cashEntries/${encodeURIComponent(kasFormCtx.id)}`, {
+              method: 'PUT',
+              body: JSON.stringify(payload),
+            });
+          } else {
+            await api('/admin/api/collections/cashEntries', {
+              method: 'POST',
+              body: JSON.stringify(payload),
+            });
+          }
+        }
+        closeInfaqModal();
+        await loadCollections();
+        await selectKasPage();
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    }
+
+    function deleteKasEntry(id) {
+      openConfirmModal({
+        title: 'Hapus Mutasi Kas',
+        message: 'Yakin ingin menghapus mutasi kas ini? Saldo kas akan dihitung ulang.',
+        onConfirm: async () => {
+          await api(`/admin/api/collections/cashEntries/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          await loadCollections();
+          await selectKasPage();
+        },
+      });
     }
 
     let shopState = { merchants: [], products: [], orders: [], users: [] };
@@ -1395,6 +1951,7 @@
           <button type="submit" class="primary">Simpan</button>
         </div>
       `;
+      document.getElementById('infaqForm').onsubmit = submitInfaqForm;
       document.getElementById('infaqModalBackdrop').classList.add('open');
     }
 
@@ -1453,6 +2010,7 @@
           <button type="submit" class="primary">Simpan</button>
         </div>
       `;
+      document.getElementById('infaqForm').onsubmit = submitInfaqForm;
       document.getElementById('infaqModalBackdrop').classList.add('open');
     }
 
@@ -1500,25 +2058,29 @@
       }
     }
 
-    async function confirmInfaqPayment(ref) {
-      if (!confirm(`Tandai pembayaran ${ref} sebagai lunas?`)) return;
-      try {
-        await api(`/api/payments/${encodeURIComponent(ref)}/confirm`, { method: 'POST' });
-        await selectInfaqPage(infaqTab);
-      } catch (err) {
-        alert(err.message);
-      }
+    function confirmInfaqPayment(ref) {
+      openConfirmModal({
+        title: 'Konfirmasi Pembayaran',
+        message: `Tandai pembayaran ${ref} sebagai lunas?`,
+        confirmLabel: 'Ya, Tandai Lunas',
+        danger: false,
+        onConfirm: async () => {
+          await api(`/api/payments/${encodeURIComponent(ref)}/confirm`, { method: 'POST' });
+          await selectInfaqPage(infaqTab);
+        },
+      });
     }
 
-    async function deleteInfaqItem(col, id) {
-      if (!confirm('Yakin ingin menghapus data ini?')) return;
-      try {
-        await api(`/admin/api/collections/${encodeURIComponent(col)}/${encodeURIComponent(id)}`, { method: 'DELETE' });
-        await loadCollections();
-        await selectInfaqPage(infaqTab);
-      } catch (err) {
-        alert(err.message);
-      }
+    function deleteInfaqItem(col, id) {
+      openConfirmModal({
+        title: 'Konfirmasi Hapus',
+        message: 'Yakin ingin menghapus data ini? Tindakan ini tidak dapat dibatalkan.',
+        onConfirm: async () => {
+          await api(`/admin/api/collections/${encodeURIComponent(col)}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          await loadCollections();
+          await selectInfaqPage(infaqTab);
+        },
+      });
     }
 
     async function selectCollection(name) {
@@ -1742,17 +2304,18 @@
       }
     }
 
-    async function deleteItem(rowId) {
-      if (!confirm('Yakin ingin menghapus data ini?')) return;
-      try {
-        await api(`/admin/api/collections/${encodeURIComponent(current)}/${encodeURIComponent(rowId)}`, {
-          method: 'DELETE',
-        });
-        await loadCollections();
-        await selectCollection(current);
-      } catch (e) {
-        alert(e.message);
-      }
+    function deleteItem(rowId) {
+      openConfirmModal({
+        title: `Hapus Data (${current})`,
+        message: 'Yakin ingin menghapus data ini? Tindakan ini tidak dapat dibatalkan.',
+        onConfirm: async () => {
+          await api(`/admin/api/collections/${encodeURIComponent(current)}/${encodeURIComponent(rowId)}`, {
+            method: 'DELETE',
+          });
+          await loadCollections();
+          await selectCollection(current);
+        },
+      });
     }
 
     init();
